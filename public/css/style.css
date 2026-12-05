@@ -1235,6 +1235,12 @@ body.auth-only main { padding-bottom: 1.25rem; }
 .ing-tiles .line-cost { display: none; }
 .ing-tiles li.done label { opacity: .5; }
 .ing-tiles li.done .name { text-decoration: line-through; }
+/* Recept als ingrediënt (v4.18) */
+.ing-tiles .sub-ings { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: .72rem; line-height: 1.25; }
+.ing-tiles .name a { color: inherit; text-decoration: underline; text-decoration-color: var(--primary); }
+.sub-badge { white-space: nowrap; }
+.editor .sub-unit { display: flex; align-items: center; color: var(--muted); }
+.editor .sub-grams { align-self: center; text-align: center; }
 .ing-tiles .badge, .ing-tiles .link-btn { font-size: .7rem; }
 .recipe-page .steps li::before { background: var(--peach); }
 .recipe-page .steps li p { background: var(--surface-2); border-radius: 18px 18px 18px 6px; padding: .6rem .8rem; margin: 0; }

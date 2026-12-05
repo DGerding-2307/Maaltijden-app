@@ -57,6 +57,10 @@ geeft hij een tip, maar boos wordt hij nooit. Geef hem zelf een naam: Bolletje, 
 - **Nederlands.** Nederlandse recepten, Nederlandse supermarktprijzen en voedingswaarden uit NEVO en Open Food Facts.
 - **Voor het hele huishouden.** Samen plannen en boodschappen doen, en ieder een eigen dagboek en maatje.
 
+## Nieuw in versie 4.18.0
+
+- 📖 **Recept als ingrediënt.** Gebruik een ander recept in je gerecht, zoals pizzadeeg, een saus of een dressing: kies in de recepteditor **+ Recept** en geef aan hoeveel porties je ervan nodig hebt. Voedingswaarden en prijs tellen mee, de ingrediënten van dat recept komen op je boodschappenlijst en gaan bij ‘Gekookt’ uit je voorraad. Op de receptpagina tik je erop om het recept zelf te openen.
+
 ## Nieuw in versie 4.17.0
 
 - 🎯 **Alle doelen op Vandaag.** Onder eiwit, koolhydraten en vet zie je nu ook vezels, verzadigd vet, suiker en zout. Vezels is een doel om te halen; verzadigd vet, suiker en zout zijn een bovengrens: ga je eroverheen, dan wordt de balk rood en zie je hoeveel te veel.

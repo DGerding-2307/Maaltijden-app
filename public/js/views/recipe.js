@@ -57,7 +57,7 @@ function descriptionHtml(text) {
 }
 
 // Meervoud van telbare eenheden: 1 stuk, 2 stuks; 1 teen, 3 tenen …
-const PLURAL = { stuk: 'stuks', teen: 'tenen', blik: 'blikken', pak: 'pakken', zakje: 'zakjes', bos: 'bossen', plak: 'plakken', snufje: 'snufjes', scheut: 'scheutjes' };
+const PLURAL = { stuk: 'stuks', teen: 'tenen', blik: 'blikken', pak: 'pakken', zakje: 'zakjes', bos: 'bossen', plak: 'plakken', snufje: 'snufjes', scheut: 'scheutjes', portie: 'porties' };
 
 /** Hoeveelheid zoals berekend door de server (al geschaald, met de regels tegen restjes). */
 export function scaledLine(row) {
@@ -67,6 +67,12 @@ export function scaledLine(row) {
   const amount = row.scaled_quantity ?? row.quantity;
   const unit = amount > 1 && PLURAL[row.unit] ? PLURAL[row.unit] : row.unit;
   return `${qty(amount)} ${esc(unit)}`;
+}
+
+/** Fotootje van een recept dat als ingrediënt gebruikt wordt. */
+function subThumb(sub) {
+  const url = sub.image_thumb || sub.image_url;
+  return url ? `<img class="ing-thumb" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="noimg">📖</span>';
 }
 
 /** Labeltje als een regel tegen restjes de hoeveelheid heeft aangepast. */
@@ -165,9 +171,10 @@ export async function render(root, params) {
               <li class="${row.optional ? 'optional' : ''}">
                 <label title="Afvinken wat je klaar hebt staan">
                   <input type="checkbox" aria-label="${esc(row.name)} klaar">
-                  ${row.ingredient?.image_url ? ingThumb(row.ingredient) : '<span class="noimg">🥕</span>'}
-                  <span class="name">${esc(row.name)}${row.note ? ` <span class="muted">– ${esc(row.note)}</span>` : ''}${row.optional ? ' <span class="badge">optioneel</span>' : ''}${ruleBadge(row)}
-                  ${!row.ingredient_id ? ` <button type="button" class="link-btn strong" data-link-row="${row.id}" title="Niet gekoppeld aan de ingrediëntendatabase: geen voedingswaarden en prijs">🔗 koppelen</button>` : ''}</span>
+                  ${row.sub_recipe ? subThumb(row.sub_recipe) : row.ingredient?.image_url ? ingThumb(row.ingredient) : '<span class="noimg">🥕</span>'}
+                  <span class="name">${row.sub_recipe ? `<a href="#/recept/${row.sub_recipe.id}" title="Recept openen">${esc(row.name)}</a> <span class="badge sub-badge">📖 recept</span>` : esc(row.name)}${row.note ? ` <span class="muted">– ${esc(row.note)}</span>` : ''}${row.optional ? ' <span class="badge">optioneel</span>' : ''}${ruleBadge(row)}
+                  ${row.sub_lines?.length ? `<span class="sub-ings muted small">${row.sub_lines.map((l) => esc(l.name)).join(', ')}</span>` : ''}
+                  ${!row.ingredient_id && !row.sub_recipe_id ? ` <button type="button" class="link-btn strong" data-link-row="${row.id}" title="Niet gekoppeld aan de ingrediëntendatabase: geen voedingswaarden en prijs">🔗 koppelen</button>` : ''}</span>
                   <span class="amount">${scaledLine(row)}</span>
                   <span class="line-cost muted">${row.cost_cents != null ? euro(row.cost_cents) : ''}</span>
                 </label>

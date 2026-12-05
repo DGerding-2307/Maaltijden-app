@@ -3,7 +3,7 @@ import { api, meta } from '../api.js';
 import { scanBarcode } from '../scanner.js';
 import { productDialog } from '../scan-flow.js';
 import { linkIngredientDialog } from '../link-ingredient.js';
-import { $, $$, esc, toast, readImageFile, modal, num, fmtDate, pendingPlanLink, clearPlanLink } from '../util.js';
+import { $, $$, esc, toast, readImageFile, modal, num, fmtDate, pendingPlanLink, clearPlanLink, debounce } from '../util.js';
 
 export const DRAFT_KEY = 'recipeDraft';
 
@@ -34,6 +34,7 @@ export async function render(root, params) {
     grams: r.grams ?? null, ingredient_id: r.ingredient_id ?? null, estimate: r.estimate || null,
     ingredient_name: r.ingredient?.name || null,
     amount_rule: r.amount_rule || '', min_quantity: r.min_quantity ?? '',
+    sub_recipe_id: r.sub_recipe_id ?? null,
   }));
   if (!rows.length) rows.push(emptyRow());
 
@@ -88,6 +89,7 @@ export async function render(root, params) {
       </div>
       <div class="row wrap">
         <button type="button" class="btn btn-ghost" data-add-row>+ Ingrediënt</button>
+        <button type="button" class="btn btn-ghost" data-add-recipe title="Een ander recept als ingrediënt, bv. pizzadeeg of een saus">+ Recept</button>
         <button type="button" class="btn" data-scan-row>📷 Ingrediënt scannen</button>
       </div>
 
@@ -107,6 +109,7 @@ export async function render(root, params) {
   const form = $('[data-form]', view);
 
   function status(row) {
+    if (row.sub_recipe_id) return `<span class="link-ok" title="Een ander recept als ingrediënt">📖 recept</span> <button type="button" class="link-btn" data-pick-recipe title="Ander recept kiezen">wijzig</button>`;
     const linked = row.ingredient_id ? ingById.get(Number(row.ingredient_id)) : null;
     if (linked) return `<span class="link-ok" title="Gekoppeld aan ‘${esc(linked.name)}’">✔ ${esc(linked.name)}</span> <button type="button" class="link-btn" data-link title="Ander ingrediënt kiezen">wijzig</button>`;
     if (row.estimate) return '<span class="link-new" title="Wordt als nieuw ingrediënt toegevoegd met Claude-schatting">✨ nieuw</span> <button type="button" class="link-btn" data-link>zelf koppelen</button>';
@@ -123,11 +126,11 @@ export async function render(root, params) {
   function drawRows() {
     $('[data-rows]', view).innerHTML = rows.map((row, i) => `
       <div class="ing-row" data-i="${i}">
-        <input class="input" type="number" step="any" min="0" data-k="quantity" value="${row.quantity ?? ''}" aria-label="Hoeveelheid">
-        ${unitSelect(row.unit)}
-        <div class="ing-name"><input class="input" list="ing-names" data-k="name" value="${esc(row.name)}" aria-label="Ingrediënt"><small data-status>${status(row)}</small></div>
+        <input class="input" type="number" step="any" min="0" data-k="quantity" value="${row.quantity ?? ''}" aria-label="${row.sub_recipe_id ? 'Aantal porties' : 'Hoeveelheid'}">
+        ${row.sub_recipe_id ? '<span class="input sub-unit" aria-label="Eenheid">porties</span>' : unitSelect(row.unit)}
+        <div class="ing-name"><input class="input" ${row.sub_recipe_id ? 'readonly' : 'list="ing-names"'} data-k="name" value="${esc(row.name)}" aria-label="Ingrediënt"><small data-status>${status(row)}</small></div>
         <input class="input" data-k="note" value="${esc(row.note)}" placeholder="bv. fijngesneden" aria-label="Notitie">
-        <input class="input" type="number" step="any" min="0" data-k="grams" value="${row.grams ?? ''}" placeholder="auto" aria-label="Gram">
+        ${row.sub_recipe_id ? '<span class="muted small sub-grams">auto</span>' : `<input class="input" type="number" step="any" min="0" data-k="grams" value="${row.grams ?? ''}" placeholder="auto" aria-label="Gram">`}
         <div class="row-actions">
           <label title="Optioneel"><input type="checkbox" data-k="optional" ${row.optional ? 'checked' : ''}> opt.</label>
           <button type="button" class="mini ${row.amount_rule || row.min_quantity ? 'on' : ''}" data-opts title="Hoeveelheid: hele verpakking, hele stuks of minimum">⚖️</button>
@@ -136,9 +139,9 @@ export async function render(root, params) {
         </div>
         <div class="row-opts" ${row.amount_rule || row.min_quantity || row.showOpts ? '' : 'hidden'}>
           <label>Tegen restjes
-            <select class="input" data-k="amount_rule">${RULES.map(([v, l]) => `<option value="${v}" ${v === (row.amount_rule || '') ? 'selected' : ''}>${l}${v === '' ? defaultRuleHint(row) : ''}</option>`).join('')}</select></label>
+            <select class="input" data-k="amount_rule">${RULES.filter(([v]) => !(row.sub_recipe_id && v === 'package')).map(([v, l]) => `<option value="${v}" ${v === (row.amount_rule || '') ? 'selected' : ''}>${l}${v === '' ? defaultRuleHint(row) : ''}</option>`).join('')}</select></label>
           <label>Minimaal <span class="row"><input class="input narrow" type="number" step="any" min="0" data-k="min_quantity" value="${row.min_quantity ?? ''}" placeholder="–">
-            <span class="muted small">${esc(UNIT_LABELS[row.unit] ?? row.unit ?? '')}</span></span></label>
+            <span class="muted small">${row.sub_recipe_id ? 'porties' : esc(UNIT_LABELS[row.unit] ?? row.unit ?? '')}</span></span></label>
           <p class="muted small">Ook bij minder personen nooit minder dan het minimum. ‘Hele verpakking’ rondt af op hele pakken van het ingrediënt, zodat je niets overhoudt.</p>
         </div>
       </div>`).join('');
@@ -195,13 +198,14 @@ export async function render(root, params) {
     const i = Number(rowEl.dataset.i);
     const k = e.target.dataset.k;
     rows[i][k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-    if (k === 'name') {
+    if (k === 'name' && !rows[i].sub_recipe_id) {
       rows[i].estimate = null;
       rematch(i);
     }
   });
   view.addEventListener('click', (e) => {
     if (e.target.closest('[data-scan-row]')) return scanIngredient();
+    if (e.target.closest('[data-add-recipe]')) return pickRecipe(null);
     if (e.target.closest('[data-add-row]')) {
       rows.push(emptyRow());
       drawRows();
@@ -212,6 +216,7 @@ export async function render(root, params) {
     if (!rowEl) return;
     const i = Number(rowEl.dataset.i);
     if (e.target.closest('[data-link]')) return linkRow(i);
+    if (e.target.closest('[data-pick-recipe]')) return pickRecipe(i);
     if (e.target.closest('[data-opts]')) {
       rows[i].showOpts = true;
       const opts = $('.row-opts', rowEl);
@@ -235,6 +240,57 @@ export async function render(root, params) {
       toast('Foto toegevoegd', 'success');
     } catch (err) { toast(err.message, 'error'); }
   });
+
+  // ---- Een ander recept als ingrediënt (bv. pizzadeeg, een saus of een dressing) ----
+  async function pickRecipe(i) {
+    let options;
+    try {
+      options = await api.get(`/recipe-options${params.id ? `?voor=${params.id}` : ''}`);
+    } catch (err) { return toast(err.message, 'error'); }
+    const current = i == null ? null : rows[i].sub_recipe_id;
+    const md = modal(`
+      <h2>Recept als ingrediënt</h2>
+      <p class="muted small">Kies een recept dat je in dit gerecht gebruikt, bijvoorbeeld pizzadeeg of een saus.
+        De voedingswaarden, prijs en boodschappen van dat recept tellen dan mee, naar rato van het aantal porties.</p>
+      <input type="search" class="input" data-q placeholder="Zoek recept…" aria-label="Zoek recept">
+      <div class="pick-list" data-results></div>`);
+    const el = md.el;
+    const draw = () => {
+      const q = $('[data-q]', el).value.trim().toLowerCase();
+      const shown = options.filter((r) => !q || r.title.toLowerCase().includes(q)).slice(0, 40);
+      $('[data-results]', el).innerHTML = shown.map((r) => `
+        <button type="button" class="pick-item with-thumb ${r.id === current ? 'active' : ''}" data-pick="${r.id}">
+          ${r.image_thumb || r.image_url ? `<img class="ing-thumb" src="${esc(r.image_thumb || r.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+          <span>${esc(r.title)}${r.id === current ? ' <span class="badge">huidig</span>' : ''}</span>
+          <span class="muted small">${esc(r.category)} · voor ${r.servings} ${r.servings === 1 ? 'persoon' : 'personen'}</span>
+        </button>`).join('') || '<p class="muted">Geen recept gevonden. Maak het eerst aan als los recept, dan kun je het hier kiezen.</p>';
+    };
+    $('[data-q]', el).addEventListener('input', debounce(draw, 150));
+    draw();
+    $('[data-q]', el).focus();
+    el.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick]');
+      if (!btn) return;
+      const r = options.find((x) => x.id === Number(btn.dataset.pick));
+      md.close();
+      const servings = Number(form.servings.value) || r.servings;
+      const row = i == null ? null : rows[i];
+      const next = {
+        ...emptyRow(), unit: 'portie', name: r.title, sub_recipe_id: r.id,
+        // Standaard evenveel porties als dit recept personen heeft; bij wisselen blijft je aantal staan
+        quantity: row?.sub_recipe_id && row.quantity ? row.quantity : servings,
+        note: row?.note || '', optional: !!row?.optional,
+      };
+      if (i != null) rows[i] = next;
+      else {
+        const empty = rows.findIndex((x) => !x.name);
+        if (empty >= 0) rows[empty] = next;
+        else rows.push(next);
+      }
+      drawRows();
+      toast(`${r.title} toegevoegd als ingrediënt`, 'success');
+    });
+  }
 
   // ---- Ingrediënt toevoegen door de barcode van een product te scannen ----
   async function scanIngredient() {
