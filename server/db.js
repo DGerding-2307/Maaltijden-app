@@ -323,6 +323,8 @@ const MIGRATIONS = [
   ['people', 'is_admin', 'INTEGER NOT NULL DEFAULT 0'],
   // Kleine variant (400 px) van een receptfoto voor lijsten en de planner
   ['recipes', 'image_thumb', 'TEXT'],
+  // v4.18: een ander recept als ingrediënt (bv. pizzadeeg in een pizza); hoeveelheid in porties
+  ['recipe_ingredients', 'sub_recipe_id', 'INTEGER REFERENCES recipes(id) ON DELETE SET NULL'],
 ];
 
 function migrate(db) {

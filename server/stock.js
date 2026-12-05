@@ -4,6 +4,7 @@
 import { getDb, tx } from './db.js';
 import * as repo from './repo.js';
 import { knownBarcode } from './scan.js';
+import { flattenLines } from './calc.js';
 
 /** Gewicht van één stuk als het ingrediënt per stuk gaat (eieren, paprika's...), anders null. Zelfde grens als elders: ≥ 30 g. */
 export const pieceWeight = (ing) => (Number(ing?.unit_weight_g) >= 30 ? Number(ing.unit_weight_g) : null);
@@ -167,7 +168,7 @@ export function cookRecipe({ recipe_id, servings = null, plan_entry_id = null, l
   return tx((db) => {
     const moves = [];
     const lines = [];
-    for (const row of recipe.ingredients) {
+    for (const row of flattenLines(recipe.ingredients)) {
       if (!row.ingredient_id || !(row.computed_grams > 0)) continue;
       const res = consume(row.ingredient_id, row.computed_grams, db);
       moves.push(...res.moves);

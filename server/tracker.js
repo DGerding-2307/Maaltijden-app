@@ -2,7 +2,7 @@
 // Elke regel bewaart een momentopname van de voedingswaarden, zodat het dagboek klopt
 // ook als je later een recept of ingrediënt aanpast.
 import { getDb, tx } from './db.js';
-import { NUTRIENTS, plannedPortion } from './calc.js';
+import { NUTRIENTS, plannedPortion, flattenLines } from './calc.js';
 import { addDays } from './seed.js';
 import * as repo from './repo.js';
 import { healthScore, levelFor, vegGramsOf, itemsNutrition } from './buddy.js';
@@ -176,7 +176,7 @@ export function itemsFromRecipe(recipeId, servings = 1) {
   const r = repo.getRecipe(Number(recipeId));
   if (!r) return [];
   const factor = (Number(servings) || 1) / (r.servings || 1);
-  return r.ingredients
+  return flattenLines(r.ingredients)
     .filter((l) => l.ingredient && l.computed_grams > 0)
     .map((l) => itemFromIngredient(l.ingredient, l.computed_grams * factor))
     .filter((x) => x.grams >= 1); // snufje zout of peper: verwaarloosbaar

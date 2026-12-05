@@ -225,7 +225,7 @@ const TOOLS = {
         id: r.id, titel: r.title, beschrijving: r.description || undefined, categorie: r.category, personen: r.persons,
         voorbereiden_min: r.prep_minutes, koken_min: r.cook_minutes, labels: r.tags,
         ingredienten: r.ingredients.map((l) => ({
-          naam: l.name, hoeveelheid: l.scaled_quantity ?? l.quantity, eenheid: l.unit || undefined,
+          naam: l.name, recept_id: l.sub_recipe_id || undefined, hoeveelheid: l.scaled_quantity ?? l.quantity, eenheid: l.sub_recipe_id ? 'porties' : l.unit || undefined,
           gram: l.computed_grams || undefined, notitie: l.note || undefined, optioneel: l.optional ? true : undefined,
         })),
         bereiding: r.steps,
@@ -247,7 +247,7 @@ const TOOLS = {
       ingredienten: {
         type: 'array',
         description: 'Ingrediënten',
-        items: { type: 'object', properties: { naam: str('bv. ‘ui’'), hoeveelheid: num('bv. 2'), eenheid: str('bv. g, ml, el, tl, stuks'), notitie: str('bv. ‘gesnipperd’') }, required: ['naam'] },
+        items: { type: 'object', properties: { naam: str('bv. ‘ui’'), hoeveelheid: num('bv. 2 (bij recept_id: aantal porties)'), eenheid: str('bv. g, ml, el, tl, stuks'), notitie: str('bv. ‘gesnipperd’'), recept_id: int('Optioneel: een ander recept als ingrediënt (bv. pizzadeeg); hoeveelheid = porties van dat recept') }, required: ['naam'] },
       },
       bereiding: { type: 'array', items: { type: 'string' }, description: 'Stappen, één per regel' },
       categorie: str('Hoofdgerecht, Ontbijt, Lunch, Soep, Bijgerecht, Nagerecht, Snack of Bakken'),
@@ -266,7 +266,7 @@ const TOOLS = {
         title: a.titel, servings: Number(a.personen) || 4, category: a.categorie || 'Hoofdgerecht', description: a.beschrijving || '',
         prep_minutes: a.voorbereiden_min ?? null, cook_minutes: a.koken_min ?? null, tags: a.labels || [],
         steps: a.bereiding || [], notes: 'Toegevoegd door Claude',
-        ingredients: a.ingredienten.map((i) => ({ name: String(i.naam || ''), quantity: i.hoeveelheid ?? null, unit: i.eenheid || '', note: i.notitie || '' })),
+        ingredients: a.ingredienten.map((i) => ({ name: String(i.naam || ''), quantity: i.hoeveelheid ?? null, unit: i.eenheid || '', note: i.notitie || '', sub_recipe_id: Number(i.recept_id) || null })),
       });
       if (a.foto_url == null || String(a.foto_url).trim() === '') return { opgeslagen: true, ...recipeOut(id) };
       // Het recept is al opgeslagen; lukt de foto niet, dan melden we dat zonder het recept te verliezen
@@ -288,7 +288,7 @@ const TOOLS = {
       ingredienten: {
         type: 'array',
         description: 'De complete nieuwe lijst ingrediënten',
-        items: { type: 'object', properties: { naam: str('bv. ‘ui’'), hoeveelheid: num('bv. 2'), eenheid: str('bv. g, ml, el, tl, stuks'), notitie: str('bv. ‘gesnipperd’') }, required: ['naam'] },
+        items: { type: 'object', properties: { naam: str('bv. ‘ui’'), hoeveelheid: num('bv. 2 (bij recept_id: aantal porties)'), eenheid: str('bv. g, ml, el, tl, stuks'), notitie: str('bv. ‘gesnipperd’'), recept_id: int('Optioneel: een ander recept als ingrediënt (bv. pizzadeeg); hoeveelheid = porties van dat recept') }, required: ['naam'] },
       },
       bereiding: { type: 'array', items: { type: 'string' }, description: 'De complete nieuwe stappen' },
       categorie: str('Hoofdgerecht, Ontbijt, Lunch, Soep, Bijgerecht, Nagerecht, Snack of Bakken'),
@@ -306,10 +306,10 @@ const TOOLS = {
       if (a.titel !== undefined && !String(a.titel).trim()) throw fail('Geef het recept een titel.');
       if (a.ingredienten !== undefined && (!Array.isArray(a.ingredienten) || !a.ingredienten.length)) throw fail('Een recept heeft ingrediënten nodig.');
       const ingredients = a.ingredienten
-        ? a.ingredienten.map((i) => ({ name: String(i.naam || ''), quantity: i.hoeveelheid ?? null, unit: i.eenheid || '', note: i.notitie || '' }))
+        ? a.ingredienten.map((i) => ({ name: String(i.naam || ''), quantity: i.hoeveelheid ?? null, unit: i.eenheid || '', note: i.notitie || '', sub_recipe_id: Number(i.recept_id) || null }))
         : r.ingredients.map((l) => ({
           ingredient_id: l.ingredient_id, name: l.name, quantity: l.quantity, unit: l.unit, grams: l.grams, note: l.note, optional: l.optional,
-          section: l.section, amount_rule: l.amount_rule, min_quantity: l.min_quantity, auto_match: !!l.ingredient_id,
+          section: l.section, amount_rule: l.amount_rule, min_quantity: l.min_quantity, auto_match: !!l.ingredient_id, sub_recipe_id: l.sub_recipe_id,
         }));
       repo.saveRecipe({
         ...r,

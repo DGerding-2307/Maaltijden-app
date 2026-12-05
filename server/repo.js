@@ -391,15 +391,46 @@ function parseRecipe(r) {
   return { ...r, tags: JSON.parse(r.tags || '[]'), steps: JSON.parse(r.steps || '[]'), favorite: !!r.favorite };
 }
 
-function rowsFor(recipeId) {
+/**
+ * Receptregels met hun ingrediënt. Een regel die naar een ander recept verwijst krijgt `sub_recipe`
+ * met de regels van dat recept (een recept dat zichzelf, ook via via, bevat wordt overgeslagen).
+ */
+function rowsFor(recipeId, seen = new Set([Number(recipeId)])) {
   const db = getDb();
   const rows = db.prepare('SELECT * FROM recipe_ingredients WHERE recipe_id = ? ORDER BY position, id').all(recipeId);
   const ingStmt = db.prepare('SELECT * FROM ingredients WHERE id = ?');
-  return rows.map((row) => ({
-    ...row,
-    optional: !!row.optional,
-    ingredient: row.ingredient_id ? ingStmt.get(row.ingredient_id) || null : null,
-  }));
+  const recStmt = db.prepare('SELECT * FROM recipes WHERE id = ?');
+  return rows.map((row) => {
+    let sub = null;
+    if (row.sub_recipe_id && !seen.has(row.sub_recipe_id)) {
+      const r = recStmt.get(row.sub_recipe_id);
+      if (r) sub = { ...parseRecipe(r), rows: rowsFor(r.id, new Set([...seen, r.id])) };
+    }
+    return {
+      ...row,
+      optional: !!row.optional,
+      ingredient: row.ingredient_id ? ingStmt.get(row.ingredient_id) || null : null,
+      sub_recipe: sub,
+    };
+  });
+}
+
+/** Recepten die (ook via via) dit recept als ingrediënt gebruiken, plus het recept zelf. */
+function recipesUsing(recipeId) {
+  const stmt = getDb().prepare('SELECT DISTINCT recipe_id FROM recipe_ingredients WHERE sub_recipe_id = ?');
+  const found = new Set([Number(recipeId)]);
+  const todo = [Number(recipeId)];
+  while (todo.length) {
+    for (const { recipe_id: id } of stmt.all(todo.pop())) if (!found.has(id)) { found.add(id); todo.push(id); }
+  }
+  return found;
+}
+
+/** Recepten die je als ingrediënt in dit recept kunt gebruiken (niet zichzelf en niets dat dit recept al gebruikt). */
+export function subRecipeOptions(recipeId = null) {
+  const blocked = recipeId ? recipesUsing(recipeId) : new Set();
+  return getDb().prepare('SELECT id, title, servings, category, image_thumb, image_url FROM recipes ORDER BY title COLLATE NOCASE').all()
+    .filter((r) => !blocked.has(r.id));
 }
 
 /** @param persons optioneel: hoeveelheden, voeding en kosten voor dit aantal personen */
@@ -554,21 +585,30 @@ export function saveRecipe(data, id = null) {
         .run(...Object.values(fields));
       recipeId = Number(lastInsertRowid);
     }
-    const ins = db.prepare(`INSERT INTO recipe_ingredients (recipe_id, ingredient_id, name, quantity, unit, grams, note, optional, section, position, amount_rule, min_quantity)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    const ins = db.prepare(`INSERT INTO recipe_ingredients (recipe_id, ingredient_id, name, quantity, unit, grams, note, optional, section, position, amount_rule, min_quantity, sub_recipe_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    // Een recept mag geen recept bevatten dat (via via) dit recept zelf gebruikt
+    const blocked = recipesUsing(recipeId);
+    const recStmt = db.prepare('SELECT id, title FROM recipes WHERE id = ?');
     (data.ingredients || []).forEach((row, i) => {
-      const name = String(row.name || '').trim();
+      let sub = row.sub_recipe_id ? recStmt.get(Number(row.sub_recipe_id)) : null;
+      if (row.sub_recipe_id && !sub) throw Object.assign(new Error(`Recept ${row.sub_recipe_id} (als ingrediënt) bestaat niet`), { status: 400 });
+      if (sub && blocked.has(sub.id)) {
+        throw Object.assign(new Error(`‘${sub.title}’ kan geen ingrediënt zijn: dat recept gebruikt dit recept zelf al`), { status: 400 });
+      }
+      const name = sub ? String(row.name || '').trim() || sub.title : String(row.name || '').trim();
       if (!name) return;
-      let ingredientId = row.ingredient_id ? Number(row.ingredient_id) : null;
+      let ingredientId = sub ? null : row.ingredient_id ? Number(row.ingredient_id) : null;
       if (ingredientId && !getIngredient(ingredientId)) ingredientId = null;
-      if (!ingredientId && row.auto_match !== false) ingredientId = matchIngredient(name, row.unit)?.id ?? null;
+      if (!sub && !ingredientId && row.auto_match !== false) ingredientId = matchIngredient(name, row.unit)?.id ?? null;
       ins.run(
         recipeId, ingredientId, name,
         row.quantity === '' || row.quantity == null ? null : Number(row.quantity),
-        row.unit || '', row.grams === '' || row.grams == null ? null : Number(row.grams),
+        sub ? 'portie' : row.unit || '', sub || row.grams === '' || row.grams == null ? null : Number(row.grams),
         row.note || '', row.optional ? 1 : 0, row.section || '', i,
-        ['none', 'round', 'package'].includes(row.amount_rule) ? row.amount_rule : null,
+        ['none', 'round'].includes(row.amount_rule) || (!sub && row.amount_rule === 'package') ? row.amount_rule : null,
         Number(row.min_quantity) > 0 ? Number(row.min_quantity) : null,
+        sub ? sub.id : null,
       );
     });
     return recipeId;

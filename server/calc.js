@@ -121,6 +121,35 @@ export function computeRecipe(recipe, rows, factor = 1) {
   // Dekking: welk deel van het gewicht telt mee in de voedingswaarden?
   const cov = { linked: 0, unlinked: 0, unlinkedNames: [], unknownWeight: [] };
   const lines = rows.map((row) => {
+    if (row.sub_recipe) {
+      // Een ander recept als ingrediënt (bv. pizzadeeg of een saus): hoeveelheid in porties van dat recept
+      const amount = effectiveAmount({ ...row, grams: null }, null, factor);
+      const sub = row.sub_recipe;
+      const portions = amount.quantity > 0 ? amount.quantity : (Number(sub.servings) || 1) * factor;
+      const c = computeRecipe(sub, sub.rows || [], portions / (Number(sub.servings) || 1));
+      for (const n of NUTRIENTS) total[n] += c.nutrition_total[n] || 0;
+      costCents += c.cost_total_cents;
+      missingNutrition += c.missing_nutrition;
+      missingPrice += c.missing_price;
+      if (!row.optional) {
+        cov.linked += c.coverage.linked_grams;
+        cov.unlinked += c.coverage.unlinked_grams;
+        cov.unlinkedNames.push(...c.coverage.unlinked);
+        cov.unknownWeight.push(...c.coverage.unknown_weight);
+      }
+      const { rows: _rows, ...info } = sub;
+      return {
+        ...row,
+        sub_recipe: { id: info.id, title: info.title, servings: info.servings, image_url: info.image_url || null, image_thumb: info.image_thumb || null },
+        scaled_quantity: round(portions, 2),
+        amount_rule_applied: amount.rule,
+        packages: null,
+        package_label: null,
+        computed_grams: round(c.lines.reduce((s, l) => s + (l.computed_grams || 0), 0), 1),
+        cost_cents: c.cost_total_cents,
+        sub_lines: c.lines,
+      };
+    }
     const ing = row.ingredient || null;
     const amount = effectiveAmount(row, ing, factor);
     const grams = amount.grams;
@@ -175,6 +204,11 @@ export function computeRecipe(recipe, rows, factor = 1) {
     },
     lines,
   };
+}
+
+/** Receptregels met de ingrediënten van onderliggende recepten uitgevouwen (voor voorraad en dagboek). */
+export function flattenLines(lines) {
+  return (lines || []).flatMap((l) => (l.sub_lines ? flattenLines(l.sub_lines) : [l]));
 }
 
 /** Eén persoon eet 1 portie, ook als er voor meer personen gekookt wordt. Een halve portie blijft een halve portie. */
@@ -276,9 +310,17 @@ export function cheapestPackages(need, options) {
  */
 export function buildShoppingList(entries, { packagesFor = () => [], choices = new Map() } = {}) {
   const items = new Map();
-  for (const entry of entries) {
-    const factor = (Number(entry.servings) || entry.recipe.servings) / (Number(entry.recipe.servings) || 1);
-    for (const row of entry.rows) {
+  const addRows = (rows, factor, entry, depth = 0) => {
+    for (const row of rows) {
+      if (row.sub_recipe) {
+        // Ander recept als ingrediënt: de ingrediënten van dat recept, naar rato van de porties
+        if (depth > 5) continue;
+        const sub = row.sub_recipe;
+        const q = effectiveAmount({ ...row, grams: null }, null, factor).quantity;
+        const portions = q > 0 ? q : (Number(sub.servings) || 1) * factor;
+        addRows(sub.rows || [], portions / (Number(sub.servings) || 1), entry, depth + 1);
+        continue;
+      }
       const ing = row.ingredient || null;
       const amount = effectiveAmount(row, ing, factor);
       const grams = amount.grams;
@@ -304,6 +346,10 @@ export function buildShoppingList(entries, { packagesFor = () => [], choices = n
       item.quantity += amount.quantity || 0;
       item.recipes.add(entry.recipe.title);
     }
+  };
+  for (const entry of entries) {
+    const factor = (Number(entry.servings) || entry.recipe.servings) / (Number(entry.recipe.servings) || 1);
+    addRows(entry.rows, factor, entry);
   }
   let total = 0;
   const list = [...items.values()].map((item) => {

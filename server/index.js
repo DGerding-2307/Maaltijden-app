@@ -287,6 +287,8 @@ export function createApp() {
     return rows;
   }
 
+  // Recepten die als ingrediënt in een (ander) recept kunnen
+  api.get('/recipe-options', wrap((req) => repo.subRecipeOptions(Number(req.query.voor) || null)));
   // Ingrediënten van een recept voor het dagboek (aan te passen voordat je logt)
   api.get('/recipes/:id/items', wrap((req) => tracker.itemsFromRecipe(Number(req.params.id), Number(req.query.porties) || 1)));
   api.post('/recipes', wrap(async (req) => {
