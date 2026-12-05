@@ -8,7 +8,7 @@ import { getSetting, setSetting } from './db.js';
 import * as repo from './repo.js';
 import * as stock from './stock.js';
 import * as tracker from './tracker.js';
-import { mondayOf, CATEGORIES } from './seed.js';
+import { CATEGORIES } from './seed.js';
 import { checkIngredients, mergeIngredients } from './ingredient-check.js';
 import { todayISO } from './homeassistant.js';
 import * as photos from './recipe-photos.js';
@@ -53,7 +53,6 @@ const isoDate = (d, fallback = todayISO()) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d))) throw fail(`Datum ‘${d}’ is niet geldig; gebruik JJJJ-MM-DD.`);
   return String(d);
 };
-const weekOf = (d) => mondayOf(new Date(`${isoDate(d)}T12:00:00`));
 const moment = (m, fallback = 'diner') => {
   const v = String(m || fallback).toLowerCase();
   if (!MOMENTS.includes(v)) throw fail(`Onbekend moment ‘${m}’; kies uit ${MOMENTS.join(', ')}.`);
@@ -612,18 +611,18 @@ const TOOLS = {
     },
   },
   boodschappenlijst: {
-    description: 'De boodschappenlijst van een week (maandag t/m zondag) volgens de planner: wat nog gehaald moet worden, '
-      + 'wat al is afgevinkt of in huis is, en eigen artikelen.',
-    input: { week: str('Een datum in de week (JJJJ-MM-DD). Leeg = deze week.') },
-    run: ({ week }) => {
-      const list = repo.getShoppingList(weekOf(week), 7);
+    description: 'De doorlopende boodschappenlijst volgens de planner (vanaf vandaag; alles wat gepland staat of tot de vaste boodschappendag, '
+      + 'zoals ingesteld in de app): wat nog gehaald moet worden en wanneer het gebruikt wordt, wat vandaag is afgevinkt of in huis is, en eigen artikelen.',
+    input: {},
+    run: () => {
+      const list = repo.getRunningList();
       const label = (i) => (i.package_text ? i.package_text : i.grams ? `${Math.round(i.grams)} g` : null);
       const open = list.items.filter((i) => !i.checked && !i.have && !i.pantry);
       return {
-        week: `${list.start} t/m ${list.end}`,
-        gekozen_dagen: list.days.filter((d) => d.selected).map((d) => d.date),
+        periode: list.weekday == null ? `alles wat vanaf ${list.start} gepland staat` : `${list.start} t/m ${list.end}`,
+        boodschappendag: list.weekday == null ? null : repo.WEEKDAYS[list.weekday],
         nog_halen: [
-          ...open.map((i) => ({ naam: i.name, afdeling: i.category, hoeveelheid: label(i), prijs: euro(i.cost_cents) })),
+          ...open.map((i) => ({ naam: i.name, afdeling: i.category, hoeveelheid: label(i), prijs: euro(i.cost_cents), gebruikt_op: i.dates, houdbaar_tot_minstens: i.dates?.at(-1) || null })),
           ...list.extras.filter((x) => !x.checked).map((x) => ({ naam: x.name, afdeling: 'Eigen artikelen' })),
         ],
         afgevinkt: [...list.items.filter((i) => i.checked).map((i) => i.name), ...list.extras.filter((x) => x.checked).map((x) => x.name)],
@@ -635,28 +634,28 @@ const TOOLS = {
   },
   boodschap_toevoegen: {
     description: 'Zet een eigen artikel op de boodschappenlijst (bv. ‘wc-papier’ of ‘melk’).',
-    input: { naam: str('Wat er op de lijst moet'), week: str('Een datum in de week. Leeg = deze week.') },
+    input: { naam: str('Wat er op de lijst moet') },
     required: ['naam'],
     changes: true,
-    run: ({ naam, week }) => {
+    run: ({ naam }) => {
       const name = String(naam || '').trim();
       if (!name) throw fail('Wat moet er op de lijst?');
-      repo.addShoppingExtra(weekOf(week), name);
+      repo.addShoppingExtra(repo.RUNNING, name);
       return { toegevoegd: true, naam: name };
     },
   },
   boodschap_afvinken: {
     description: 'Vink een artikel op de boodschappenlijst af (of weer aan met afgevinkt=false). Zoekt op naam.',
-    input: { naam: str('Naam van het artikel'), afgevinkt: { type: 'boolean', description: 'true = afvinken (standaard), false = weer open' }, week: str('Een datum in de week. Leeg = deze week.') },
+    input: { naam: str('Naam van het artikel'), afgevinkt: { type: 'boolean', description: 'true = afvinken (standaard), false = weer open' } },
     required: ['naam'],
     changes: true,
-    run: ({ naam, afgevinkt = true, week }) => {
-      const start = weekOf(week);
-      const hit = shoppingFind(repo.getShoppingList(start, 7), naam);
-      if (!hit) throw fail(`‘${naam}’ staat niet op de boodschappenlijst van deze week.`);
+    run: ({ naam, afgevinkt = true }) => {
+      const hit = shoppingFind(repo.getRunningList(), naam);
+      if (!hit) throw fail(`‘${naam}’ staat niet op de boodschappenlijst.`);
       if (hit.kind === 'item') {
-        const res = stock.checkShoppingItem(start, hit.key, !!afgevinkt);
-        if (res.needs_grams) repo.setShoppingCheck(start, hit.key, true);
+        const res = stock.checkRunningItem(hit.key, !!afgevinkt);
+        // Geen pakgewicht bekend: wel afvinken, zonder voorraad
+        if (res.needs_grams) repo.setRunningState(hit.key, 'checked', true);
       }
       else repo.updateShoppingExtra(hit.id, !!afgevinkt);
       return { naam: hit.name, afgevinkt: !!afgevinkt };

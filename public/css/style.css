@@ -1274,6 +1274,8 @@ body.auth-only main { padding-bottom: 1.25rem; }
 .receipt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .4rem; }
 .receipt-fields .receipt-ing { grid-column: 1 / -1; }
 .shop-tile .for { padding-right: 2.2rem; color: var(--muted); font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-tile .when, .shop-list .when { color: var(--primary-dark, var(--primary)); font-size: .74rem; font-weight: 800; }
+.shop-days select { max-width: 22rem; }
 .shop-tile .pr { position: absolute; left: .9rem; top: .9rem; background: rgba(255, 255, 255, .92); color: #3a2a22; border-radius: 999px; padding: .05rem .5rem; font-size: .75rem; font-weight: 800; }
 .shop-tile .ck { position: absolute; right: .9rem; top: .9rem; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #fff; border: 2.5px solid #e9dccf; display: grid; place-items: center; color: #fff; font-weight: 900; }
 .shop-tile.done { opacity: .5; }

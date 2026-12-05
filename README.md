@@ -57,6 +57,12 @@ geeft hij een tip, maar boos wordt hij nooit. Geef hem zelf een naam: Bolletje, 
 - **Nederlands.** Nederlandse recepten, Nederlandse supermarktprijzen en voedingswaarden uit NEVO en Open Food Facts.
 - **Voor het hele huishouden.** Samen plannen en boodschappen doen, en ieder een eigen dagboek en maatje.
 
+## Nieuw in versie 4.19.0
+
+- 🛒 **Boodschappenlijst niet meer per week.** Eén doorlopende lijst vanaf vandaag. Je kiest zelf wat erop staat: **alles wat gepland staat**, of alleen **tot je vaste boodschappendag** (bijvoorbeeld zaterdag).
+- ✅ **Afvinken wordt per maaltijd onthouden.** Wat je gekocht hebt komt niet terug; plan je later iets bij, dan komt alleen dát erbij. Afgevinkte boodschappen blijven die dag nog zichtbaar, zodat je een vinkje kunt terugdraaien. Met **Klaar met boodschappen** haal je ze meteen van de lijst.
+- ⏳ **Tot wanneer moet het goed zijn?** Bij elke boodschap staat de laatste dag dat je hem gebruikt, zodat je in de winkel op de houdbaarheidsdatum kunt letten.
+
 ## Nieuw in versie 4.18.0
 
 - 📖 **Recept als ingrediënt.** Gebruik een ander recept in je gerecht, zoals pizzadeeg, een saus of een dressing: kies in de recepteditor **+ Recept** en geef aan hoeveel porties je ervan nodig hebt. Voedingswaarden en prijs tellen mee, de ingrediënten van dat recept komen op je boodschappenlijst en gaan bij ‘Gekookt’ uit je voorraad. Op de receptpagina tik je erop om het recept zelf te openen.
