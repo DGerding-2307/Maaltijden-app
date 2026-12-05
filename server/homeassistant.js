@@ -588,3 +588,27 @@ export function schedulePush(delay = 4000) {
   pushTimer.unref?.();
 }
 export const lastPushError = () => lastError;
+
+/** Dagdeel bij een tijdstip: welke maaltijd hoort er nu bij? */
+function mealSlot(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ(), hour: '2-digit', hour12: false }).format(now)) % 24;
+  if (hour < 11) return 'ontbijt';
+  if (hour < 15) return 'lunch';
+  return 'diner';
+}
+
+/**
+ * Knop in de keuken: log de geplande maaltijd van dit moment als gegeten.
+ * Kiest de nog niet gelogde maaltijd van vandaag die bij het dagdeel past; anders de eerste die nog openstaat.
+ * Zonder persoon gaat het om de eerste persoon in de app.
+ */
+export function logNextPlanned(personId = null, now = new Date()) {
+  const id = personId ? Number(personId) : tracker.listPeople()[0].id;
+  const date = todayISO(now);
+  const open = tracker.getDay(id, date).planned.filter((p) => !p.logged);
+  if (!open.length) return { logged: false, date, reden: 'Er staat niets meer gepland dat nog gelogd moet worden.' };
+  const slot = mealSlot(now);
+  const pick = open.find((p) => p.meal === slot) || open[0];
+  tracker.logPlannedDay(id, date, pick.id);
+  return { logged: true, date, titel: pick.title, maaltijd: pick.meal, kcal: pick.kcal };
+}

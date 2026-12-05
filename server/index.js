@@ -14,7 +14,7 @@ import * as stock from './stock.js';
 import { checkIngredients, mergeIngredients } from './ingredient-check.js';
 import * as tracker from './tracker.js';
 import { buildIcs, calendarToken } from './calendar.js';
-import { haToken, todayOverview, haSensorsJson, haConfig, haLink, connectHomeAssistant, disconnectHomeAssistant, pushStates, schedulePush, lastPushError } from './homeassistant.js';
+import { haToken, logNextPlanned, todayOverview, haSensorsJson, haConfig, haLink, connectHomeAssistant, disconnectHomeAssistant, pushStates, schedulePush, lastPushError } from './homeassistant.js';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { UNITS } from './calc.js';
@@ -80,6 +80,18 @@ export function createApp() {
     if (req.params.token !== haToken()) return res.status(404).json({ error: 'Onbekende link' });
     res.set('Cache-Control', 'no-store');
     res.json(haSensorsJson(baseUrl(req)));
+  });
+  // Home Assistant: knop in de keuken logt de geplande maaltijd van dit moment als gegeten (POST, zelfde geheime code)
+  app.post('/ha/:token/gegeten', (req, res) => {
+    if (req.params.token !== haToken()) return res.status(404).json({ error: 'Onbekende link' });
+    res.set('Cache-Control', 'no-store');
+    try {
+      const result = logNextPlanned(req.query.persoon);
+      if (result.logged) { changeCounter++; schedulePush(); }
+      res.json(result);
+    } catch (e) {
+      res.status(e.status || 500).json({ error: e.message });
+    }
   });
   app.get('/meldingen/:token/:person.json', (req, res) => {
     res.set('Access-Control-Allow-Origin', '*');
