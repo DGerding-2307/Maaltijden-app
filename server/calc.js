@@ -308,7 +308,7 @@ export function cheapestPackages(need, options) {
  * @param packagesFor (ingredientId) => extra verpakkingen van dat ingrediënt
  * @param choices Map artikelsleutel → zelf gekozen verpakking voor deze week
  */
-export function buildShoppingList(entries, { packagesFor = () => [], choices = new Map() } = {}) {
+export function buildShoppingList(entries, { packagesFor = () => [], choices = new Map(), include = null } = {}) {
   const items = new Map();
   const addRows = (rows, factor, entry, depth = 0) => {
     for (const row of rows) {
@@ -325,6 +325,8 @@ export function buildShoppingList(entries, { packagesFor = () => [], choices = n
       const amount = effectiveAmount(row, ing, factor);
       const grams = amount.grams;
       const key = ing ? `i${ing.id}` : `n:${row.name.toLowerCase()}|${normalizeUnit(row.unit)}`;
+      // Doorlopende lijst: alleen wat nog niet gekocht is (of juist alleen wat al gekocht is)
+      if (include && !include(entry, key)) continue;
       let item = items.get(key);
       if (!item) {
         item = {
@@ -337,6 +339,7 @@ export function buildShoppingList(entries, { packagesFor = () => [], choices = n
           quantity: 0,
           unit: normalizeUnit(row.unit),
           recipes: new Set(),
+          entries: new Set(),
           ingredient: ing,
         };
         items.set(key, item);
@@ -345,6 +348,7 @@ export function buildShoppingList(entries, { packagesFor = () => [], choices = n
       item.grams += grams;
       item.quantity += amount.quantity || 0;
       item.recipes.add(entry.recipe.title);
+      if (entry.id != null) item.entries.add(entry.id);
     }
   };
   for (const entry of entries) {
@@ -362,7 +366,7 @@ export function buildShoppingList(entries, { packagesFor = () => [], choices = n
     const packages = pick?.packages ?? null;
     const cost = pick?.cost_cents ?? null;
     if (cost != null && !item.pantry) total += cost;
-    const { ingredient, recipes, ...rest } = item;
+    const { ingredient, recipes, entries, ...rest } = item;
     return {
       ...rest,
       grams: round(item.grams, 0),
@@ -378,6 +382,7 @@ export function buildShoppingList(entries, { packagesFor = () => [], choices = n
       image_url: ing?.image_url || null,
       cost_cents: cost,
       recipes: [...recipes],
+      entry_ids: [...entries],
     };
   });
   list.sort((a, b) => a.category.localeCompare(b.category, 'nl') || a.name.localeCompare(b.name, 'nl'));

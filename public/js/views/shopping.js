@@ -1,5 +1,5 @@
 import { api, liveSync } from '../api.js';
-import { $, $$, esc, euro, CAT_EMOJI, rememberedSet, num, qty, addDays, mondayOf, todayISO, parseISO, fmtDate, weekNumber, toast, confirmDialog, modal } from '../util.js';
+import { $, $$, esc, euro, CAT_EMOJI, rememberedSet, num, qty, parseISO, toast, confirmDialog, modal } from '../util.js';
 import { say } from '../say.js';
 import { chooseReceipt } from '../receipt.js';
 
@@ -30,21 +30,42 @@ function inStock(item) {
 }
 
 /** Naar het ingrediënt, en na opslaan of sluiten terug naar deze boodschappenlijst. */
-const ingLink = (id, week) => `#/ingredienten?id=${id}&terug=${encodeURIComponent(`/boodschappen?week=${week}`)}`;
+const ingLink = (id) => `#/ingredienten?id=${id}&terug=${encodeURIComponent('/boodschappen')}`;
 
-/** Knoppen om te kiezen voor welke dagen je boodschappen doet. */
-function dayChips(days) {
-  const partly = days.some((d) => !d.selected);
-  const label = (date) => parseISO(date).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric' });
-  const long = (date) => parseISO(date).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
-  return `<div class="shop-days no-print" role="group" aria-label="Boodschappen voor deze dagen">
-    <span class="sec-k">Voor welke dagen?</span>
-    <div class="filter-chips">
-      ${days.map((d) => `<button type="button" class="tag ${d.selected ? 'active' : ''}" data-day="${d.date}" aria-pressed="${d.selected}"
-        aria-label="${esc(long(d.date))}, ${d.meals} ${d.meals === 1 ? 'maaltijd' : 'maaltijden'}${d.selected ? ', gekozen' : ', niet gekozen'}">
-        ${d.selected ? '✓ ' : ''}${esc(label(d.date))}${d.meals ? ` · ${d.meals}` : ''}</button>`).join('')}
-      ${partly ? '<button type="button" class="tag" data-all-days>Hele week</button>' : ''}
-    </div>
+const WEEKDAYS = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+const longDate = (iso) => parseISO(iso).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** Wanneer je een boodschap gebruikt: vandaag, morgen of ‘wo 9 dec’. */
+function useDate(iso, today) {
+  const diff = Math.round((parseISO(iso) - parseISO(today)) / 86400000);
+  if (diff === 0) return 'vandaag';
+  if (diff === 1) return 'morgen';
+  return parseISO(iso).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** Tot wanneer moet het goed blijven? De laatste dag dat je het gebruikt (let op de THT in de winkel). */
+function useDates(item, today) {
+  const dates = item.dates || [];
+  if (!dates.length) return '';
+  const last = dates.at(-1);
+  const title = `Moet goed zijn tot en met ${longDate(last)}. Gebruikt op: ${dates.map((d) => longDate(d)).join(', ')}`;
+  return `<span class="when" title="${esc(title)}">⏳ goed t/m ${esc(useDate(last, today))}</span>`;
+}
+
+/** Korte uitleg over welke dagen er op de lijst staan. */
+function periodText(data) {
+  if (data.weekday == null) return 'Alles wat vanaf vandaag gepland staat';
+  return `Tot en met ${longDate(data.end)} · boodschappen op ${WEEKDAYS[data.weekday]}`;
+}
+
+/** Zelf kiezen: één doorlopende lijst, of alleen tot je volgende boodschappendag. */
+function periodPicker(data) {
+  return `<div class="shop-days no-print">
+    <label class="sec-k" for="shop-period">Op de lijst</label>
+    <select class="input" id="shop-period" data-weekday>
+      <option value="" ${data.weekday == null ? 'selected' : ''}>Alles wat gepland staat</option>
+      ${WEEKDAYS.map((d, i) => `<option value="${i}" ${data.weekday === i ? 'selected' : ''}>Tot mijn boodschappendag: ${d}</option>`).join('')}
+    </select>
   </div>`;
 }
 
@@ -59,7 +80,6 @@ function packagePicker(item) {
 }
 
 export async function render(root, params) {
-  const start = mondayOf(params.week || todayISO());
   let showPantry = localStorage.getItem('showPantry') === '1';
   let data;
   let cat = ''; // gekozen afdeling
@@ -68,7 +88,7 @@ export async function render(root, params) {
   const view = $('.view', root);
 
   async function load() {
-    data = await api.get(`/shopping?week=${start}`);
+    data = await api.get('/shopping/lopend');
     draw();
   }
 
@@ -86,34 +106,30 @@ export async function render(root, params) {
     const doneCount = data.items.filter((i) => i.checked && !i.have).length + data.extras.filter((x) => x.checked).length;
     const shown = cat ? [...groups.entries()].filter(([c]) => c === cat) : [...groups.entries()];
     const total = items.length;
-    const partly = data.days.some((d) => !d.selected);
-    const line = !data.items.length && !data.extras.length ? { mood: 'rust', text: partly ? 'Voor deze dagen staat er niets op de lijst. Kies hieronder andere dagen 🐾' : 'Nog niets op de lijst. Plan eerst wat maaltijden, dan zet ik alles voor je klaar 🐾' }
-      : !open.length ? { mood: 'blij', text: 'Alles in je mandje! Goed gedaan 🎉 Vergeet niet ‘in huis zetten’ te tikken.' }
+    const partly = data.weekday != null;
+    const line = !data.items.length && !data.extras.length ? { mood: 'rust', text: partly ? 'Tot je volgende boodschappendag hoef je niets te halen. Kies hieronder ‘Alles wat gepland staat’ om verder vooruit te kijken 🐾' : 'Nog niets op de lijst. Plan eerst wat maaltijden, dan zet ik alles voor je klaar 🐾' }
+      : !open.length ? { mood: 'blij', text: 'Alles in je mandje! Goed gedaan 🎉 Tik op ‘Klaar met boodschappen’ als je thuis bent.' }
         : open.length < total ? { mood: 'trots', text: `Nog ${open.length} ${open.length === 1 ? 'dingetje' : 'dingetjes'}! Samen zijn we zo klaar 🛒` }
           : { mood: 'hongerig', text: `${open.length} dingen op je lijstje, samen ± ${euro(openCost)}. Zullen we gaan? 🛒` };
     view.innerHTML = `
       ${say(line)}
       <div class="head-row">
-        <div class="row">
-          <a class="round-btn" href="#/boodschappen?week=${addDays(start, -7)}" aria-label="Vorige week">‹</a>
-          <div><h1 class="page-title">Boodschappen</h1>
-            <p class="page-sub">Week ${weekNumber(start)} · ${data.meals} maaltijden · ${euro(data.total_cents)}</p></div>
-          <a class="round-btn" href="#/boodschappen?week=${addDays(start, 7)}" aria-label="Volgende week">›</a>
-        </div>
+        <div><h1 class="page-title">Boodschappen</h1>
+          <p class="page-sub">${esc(periodText(data))} · ${data.meals} ${data.meals === 1 ? 'maaltijd' : 'maaltijden'} · ${euro(data.total_cents)}</p></div>
         <div class="actions no-print">
           <button class="btn" data-receipt>🧾 Bonnetje</button>
           <button class="btn" data-copy>📋 Kopieer</button>
           <button class="btn btn-ghost" data-print aria-label="Afdrukken">🖨️</button>
         </div>
       </div>
-      ${dayChips(data.days)}
+      ${periodPicker(data)}
       <div class="filter-chips no-print">
         <button class="tag ${cat ? '' : 'active'}" data-cat="">Alles · ${total}</button>
         ${[...groups.entries()].map(([c, list]) => `<button class="tag ${c === cat ? 'active' : ''}" data-cat="${esc(c)}" title="${esc(c)}">${CAT_EMOJI[c] || '🛒'} ${list.length}</button>`).join('')}
         <label class="tag ${showPantry ? 'active' : ''}" title="Voorraadkast tonen: zout, olie, kruiden…"><input type="checkbox" data-pantry ${showPantry ? 'checked' : ''} hidden> 🧂 Voorraad (${pantryCount})</label>
       </div>
 
-      ${!data.items.length && !data.extras.length && !partly ? `<div class="empty"><a class="btn btn-primary" href="#/planner?week=${start}">Naar de planner</a></div>` : ''}
+      ${!data.items.length && !data.extras.length && !partly ? `<div class="empty"><a class="btn btn-primary" href="#/planner">Naar de planner</a></div>` : ''}
 
       ${shown.length > 1 ? `<div class="row end no-print"><button class="btn btn-ghost small" data-toggle-cats>${shown.every(([c]) => !closedCats.has(c)) ? 'Alles inklappen' : 'Alles uitklappen'}</button></div>` : ''}
       ${shown.map(([c, list]) => {
@@ -129,10 +145,11 @@ export async function render(root, params) {
                 ${i.cost_cents != null ? `<span class="pr">${euro(i.cost_cents)}</span>` : ''}
                 <span class="ck" aria-hidden="true">✓</span>
                 <span class="nm">${esc(i.name)}</span>
+                ${useDates(i, data.today)}
                 <span class="am">${amount(i)}${i.package_text ? ` · ${esc(i.package_text)}` : ''}${i.leftover_grams > 0 ? ` · ${num(i.leftover_grams, 0)} g over` : ''}${i.in_stock_g > 0 ? ` · <span class="in-stock">🥫 ${inStock(i)} in huis</span>` : ''}</span>
                 ${packagePicker(i)}
                 <span class="for" title="${esc(i.recipes.join(', '))}">voor ${esc(i.recipes.slice(0, 2).join(', '))}${i.recipes.length > 2 ? ` +${i.recipes.length - 2}` : ''}</span>
-                ${i.ingredient_id ? `<a class="mini no-print ing-btn" href="${ingLink(i.ingredient_id, start)}" title="Ingrediënt aanpassen" aria-label="${esc(i.name)}: ingrediënt aanpassen">✏️</a>` : ''}
+                ${i.ingredient_id ? `<a class="mini no-print ing-btn" href="${ingLink(i.ingredient_id)}" title="Ingrediënt aanpassen" aria-label="${esc(i.name)}: ingrediënt aanpassen">✏️</a>` : ''}
                 <button type="button" class="mini no-print have-btn" data-have="${esc(i.key)}" title="Heb ik al in huis – niet kopen" aria-label="${esc(i.name)} al in huis">🏠</button>
               </label>`).join('')}
           </div>
@@ -141,14 +158,14 @@ export async function render(root, params) {
 
       ${doneCount ? `<div class="done-bar no-print">
         <span>✔ ${doneCount} afgevinkt</span>
-        <button class="btn btn-primary" data-done-to-have>🏠 Afgevinkte in huis zetten</button>
+        <button class="btn btn-primary" data-done-to-have>✔ Klaar met boodschappen</button>
       </div>` : ''}
 
       ${inHouse.length ? `<details class="shop-group in-house no-print">
         <summary><h2>🏠 Al in huis (${inHouse.length})</h2></summary>
         <ul class="shop-list">${inHouse.map((i) => `<li>
-          <span class="shop-name"><strong>${esc(i.name)}</strong> <span class="muted">${amount(i)}</span></span>
-          ${i.ingredient_id ? `<a class="mini" href="${ingLink(i.ingredient_id, start)}" aria-label="${esc(i.name)}: ingrediënt aanpassen">✏️</a>` : ''}
+          <span class="shop-name"><strong>${esc(i.name)}</strong> <span class="muted">${amount(i)}</span> ${useDates(i, data.today)}</span>
+          ${i.ingredient_id ? `<a class="mini" href="${ingLink(i.ingredient_id)}" aria-label="${esc(i.name)}: ingrediënt aanpassen">✏️</a>` : ''}
           ${i.ingredient_id ? `<button class="mini" data-always="${i.ingredient_id}" title="Nooit meer op de lijst zetten (voorraadkast)">altijd in huis</button>` : ''}
           <button class="mini" data-unhave="${esc(i.key)}">toch kopen</button></li>`).join('')}</ul>
       </details>` : ''}
@@ -172,17 +189,21 @@ export async function render(root, params) {
       if (t.matches('[data-key]')) {
         const item = data.items.find((i) => i.key === t.dataset.key);
         item.checked = t.checked;
-        let res = await api.put('/shopping/check', { week: start, key: item.key, checked: t.checked });
+        let res = await api.put('/shopping/lopend/check', { key: item.key, checked: t.checked });
         // Afvinken = in voorraad: zonder bekend pakgewicht vragen we hoeveel gram het is
         if (res?.needs_grams) {
           const grams = await askGrams(item);
           if (!grams) { item.checked = false; t.checked = false; draw(); return; }
-          res = await api.put('/shopping/check', { week: start, key: item.key, checked: true, grams: grams.grams, best_before: grams.best_before });
+          res = await api.put('/shopping/lopend/check', { key: item.key, checked: true, grams: grams.grams, best_before: grams.best_before });
         }
         if (res?.stock_added?.length) toast(`${item.name} staat in de voorraad`, 'success');
         await load();
       } else if (t.matches('[data-pack]')) {
-        await api.put('/shopping/package', { week: start, key: t.dataset.pack, choice: t.value });
+        await api.put('/shopping/lopend/package', { key: t.dataset.pack, choice: t.value });
+        await load();
+      } else if (t.matches('[data-weekday]')) {
+        await api.put('/shopping/lopend/dag', { weekday: t.value === '' ? null : Number(t.value) });
+        cat = '';
         await load();
       } else if (t.matches('[data-extra]')) {
         await api.put(`/shopping/extras/${t.dataset.extra}`, { checked: t.checked });
@@ -198,7 +219,7 @@ export async function render(root, params) {
     e.preventDefault();
     const name = e.target.name.value.trim();
     if (!name) return;
-    await api.post('/shopping/extras', { week: start, name });
+    await api.post('/shopping/lopend/extras', { name });
     load();
   });
   // Afdeling in- of uitgeklapt: onthouden (toggle bubbelt niet, dus luisteren in de capture-fase)
@@ -212,32 +233,19 @@ export async function render(root, params) {
   view.addEventListener('click', async (e) => {
     const chip = e.target.closest('[data-cat]');
     if (chip) { cat = chip.dataset.cat; return draw(); }
-    const dayBtn = e.target.closest('[data-day]');
-    if (dayBtn || e.target.closest('[data-all-days]')) {
-      const dates = dayBtn
-        ? data.days.filter((d) => (d.date === dayBtn.dataset.day ? !d.selected : d.selected)).map((d) => d.date)
-        : null;
-      try {
-        await api.put('/shopping/days', { week: start, dates });
-        cat = '';
-        await load();
-      } catch (err) { toast(err.message, 'error'); }
-      return undefined;
-    }
     if (e.target.closest('[data-done-to-have]')) {
       const items = data.items.filter((i) => i.checked && !i.have).length;
       const extras = data.extras.filter((x) => x.checked).length;
-      const parts = [items ? `${items} afgevinkte ${items === 1 ? 'artikel' : 'artikelen'} naar ‘Al in huis’ zetten` : '',
-        extras ? `${extras} afgevinkte extra ${extras === 1 ? 'boodschap' : 'boodschappen'} van de lijst halen` : ''].filter(Boolean);
-      if (!(await confirmDialog(`${parts.join(' en ')}?`, 'In huis zetten'))) return;
-      const r = await api.post('/shopping/checked-to-have', { week: start });
-      toast(`${r.moved ? `${r.moved} naar ‘Al in huis’` : ''}${r.moved && r.extras_removed ? ', ' : ''}${r.extras_removed ? `${r.extras_removed} extra van de lijst` : ''}. Per artikel terug met ‘toch kopen’.`, 'success');
+      const total = items + extras;
+      if (!(await confirmDialog(`${total} afgevinkte ${total === 1 ? 'boodschap' : 'boodschappen'} van de lijst halen? Ze zijn gekocht en komen niet terug.`, 'Klaar'))) return;
+      await api.post('/shopping/lopend/klaar', {});
+      toast('Boodschappen gedaan! De lijst is weer bij.', 'success');
       return load();
     }
     const have = e.target.closest('[data-have], [data-unhave]');
     if (have) {
       const key = have.dataset.have || have.dataset.unhave;
-      await api.put('/shopping/have', { week: start, key, have: !!have.dataset.have });
+      await api.put('/shopping/lopend/have', { key, have: !!have.dataset.have });
       return load();
     }
     const always = e.target.closest('[data-always]');
@@ -265,14 +273,13 @@ export async function render(root, params) {
       return draw();
     }
     if (e.target.closest('[data-copy]')) {
-      const chosen = data.days.filter((d) => d.selected);
-      const period = chosen.length < 7 ? ` (${chosen.map((d) => parseISO(d.date).toLocaleDateString('nl-NL', { weekday: 'short' })).join(', ')})` : '';
-      const lines = [`Boodschappen week ${weekNumber(start)}${period}`];
+      const lines = [data.weekday == null ? 'Boodschappen' : `Boodschappen t/m ${longDate(data.end)}`];
       const items = data.items.filter((i) => !i.checked && !i.have && (showPantry || !i.pantry));
       let cat = '';
       for (const i of items) {
         if (i.category !== cat) { cat = i.category; lines.push('', `*${cat}*`); }
-        lines.push(`- ${i.name} (${amount(i)}${i.package_text ? `, ${i.package_text}` : ''})`);
+        const when = (i.dates || []).length ? ` · goed t/m ${useDate(i.dates.at(-1), data.today)}` : '';
+        lines.push(`- ${i.name} (${amount(i)}${i.package_text ? `, ${i.package_text}` : ''})${when}`);
       }
       const extras = data.extras.filter((x) => !x.checked);
       if (extras.length) lines.push('', '*Extra*', ...extras.map((x) => `- ${x.name}`));

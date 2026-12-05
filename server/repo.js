@@ -865,16 +865,17 @@ export function setShoppingDays(week, dates) {
   return chosen && chosen.length < 7 ? chosen : null;
 }
 
-export function getShoppingList(start, days = 7) {
+/**
+ * Geplande maaltijden tussen start en end als invoer voor de boodschappenlijst (met het id van de maaltijd).
+ * Restjes en maaltijden uit de voorraad tellen niet mee.
+ */
+function shoppingEntries(start, end, isChosen = () => true) {
   const db = getDb();
-  const end = addDays(start, days - 1);
-  const saved = days === 7 ? getShoppingDays(start) : null;
-  const isChosen = (date) => !saved || saved.includes(date);
   const planned = db.prepare('SELECT * FROM meal_plan WHERE date BETWEEN ? AND ? AND recipe_id IS NOT NULL AND leftover_of IS NULL AND no_shopping = 0').all(start, end);
   const plan = planned.filter((p) => isChosen(p.date));
   const entries = plan.map((p) => {
     const recipe = parseRecipe(db.prepare('SELECT * FROM recipes WHERE id = ?').get(p.recipe_id));
-    return { servings: p.servings, recipe, rows: rowsFor(p.recipe_id) };
+    return { id: p.id, servings: p.servings, recipe, rows: rowsFor(p.recipe_id) };
   });
   // Vlees/vis bij een maaltijd: hoeveelheid per persoon × aantal personen
   const ingStmt = db.prepare('SELECT * FROM ingredients WHERE id = ?');
@@ -883,21 +884,34 @@ export function getShoppingList(start, days = 7) {
   for (const p of withExtras) {
     const extras = db.prepare('SELECT * FROM plan_extras WHERE plan_entry_id = ?').all(p.id);
     const rows = extras.filter((x) => !x.recipe_id).map((x) => ({ ...x, ingredient: x.ingredient_id ? ingStmt.get(x.ingredient_id) || null : null }));
-    if (rows.length) entries.push({ servings: p.servings, recipe: { servings: 1, title: p.title || 'maaltijd' }, rows });
+    if (rows.length) entries.push({ id: p.id, servings: p.servings, recipe: { servings: 1, title: p.title || 'maaltijd' }, rows });
     // Gerecht als vlees: de ingrediënten van dat recept voor (personen × porties p.p.)
     for (const x of extras.filter((e) => e.recipe_id)) {
       const r = db.prepare('SELECT * FROM recipes WHERE id = ?').get(x.recipe_id);
-      if (r) entries.push({ servings: p.servings * (Number(x.quantity) || 1), recipe: parseRecipe(r), rows: rowsFor(x.recipe_id) });
+      if (r) entries.push({ id: p.id, servings: p.servings * (Number(x.quantity) || 1), recipe: parseRecipe(r), rows: rowsFor(x.recipe_id) });
     }
   }
-  const states = new Map(db.prepare('SELECT item_key, checked, have, package_choice FROM shopping_state WHERE week = ?').all(start).map((r) => [r.item_key, r]));
-  const choices = new Map([...states].filter(([, s]) => s.package_choice).map(([key, s]) => [key, s.package_choice]));
+  return { planned, plan, entries };
+}
+
+function packagesLookup() {
   const extraPackages = new Map();
-  const packagesFor = (id) => {
+  return (id) => {
     if (!extraPackages.has(id)) extraPackages.set(id, listExtraPackages(id));
     return extraPackages.get(id);
   };
-  const list = buildShoppingList(entries, { packagesFor, choices });
+}
+
+/** Lijst per week (maandag t/m zondag). De app gebruikt sinds v4.19 de doorlopende lijst (getRunningList). */
+export function getShoppingList(start, days = 7) {
+  const db = getDb();
+  const end = addDays(start, days - 1);
+  const saved = days === 7 ? getShoppingDays(start) : null;
+  const isChosen = (date) => !saved || saved.includes(date);
+  const { planned, plan, entries } = shoppingEntries(start, end, isChosen);
+  const states = new Map(db.prepare('SELECT item_key, checked, have, package_choice FROM shopping_state WHERE week = ?').all(start).map((r) => [r.item_key, r]));
+  const choices = new Map([...states].filter(([, s]) => s.package_choice).map(([key, s]) => [key, s.package_choice]));
+  const list = buildShoppingList(entries, { packagesFor: packagesLookup(), choices });
   for (const item of list.items) {
     item.checked = !!states.get(item.key)?.checked;
     item.have = !!states.get(item.key)?.have;
@@ -908,6 +922,141 @@ export function getShoppingList(start, days = 7) {
     date, selected: isChosen(date), meals: planned.filter((p) => p.date === date).length,
   }));
   return { start, end, ...list, extras, meals: plan.length, days: dayList };
+}
+
+// ---------- Doorlopende boodschappenlijst (v4.19) ----------
+
+/** Sleutel in shopping_state en shopping_extras voor de doorlopende lijst (in plaats van een week). */
+export const RUNNING = 'lopend';
+export const WEEKDAYS = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+
+/** Datum van vandaag in de tijdzone van het huishouden (een container draait vaak in UTC). */
+export function localToday(now = new Date()) {
+  const tz = process.env.APP_TZ || process.env.TZ || 'Europe/Amsterdam';
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/** Vaste boodschappendag: 0 = maandag … 6 = zondag, of null (geen vaste dag). */
+export function getShoppingWeekday() {
+  const v = getSetting('shopping_weekday', null);
+  return Number.isInteger(v) && v >= 0 && v <= 6 ? v : null;
+}
+
+export function setShoppingWeekday(v) {
+  const n = v === null || v === '' || v === undefined ? null : Number(v);
+  setSetting('shopping_weekday', Number.isInteger(n) && n >= 0 && n <= 6 ? n : null);
+  return getShoppingWeekday();
+}
+
+/** Zo ver vooruit kijkt de lijst als je ‘alles wat gepland staat’ kiest. */
+const RUNNING_DAYS = 366;
+
+/**
+ * Welke dagen de lijst beslaat; dat kies je zelf:
+ * - geen boodschappendag: alles wat vanaf vandaag gepland staat (één doorlopende lijst);
+ * - wel een boodschappendag: vanaf vandaag tot je volgende boodschappendag. Op die dag zelf: tot de keer daarna.
+ *   Doe je op zaterdag boodschappen, dan staat er op zaterdag alles tot en met vrijdag op, en op woensdag tot en met vrijdag.
+ */
+export function runningWindow(today = localToday()) {
+  const weekday = getShoppingWeekday();
+  if (weekday == null) return { start: today, end: addDays(today, RUNNING_DAYS), weekday: null, next_trip: null };
+  const dow = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const nextTrip = addDays(today, (weekday - dow + 7) % 7 || 7);
+  return { start: today, end: addDays(nextTrip, -1), weekday, next_trip: nextTrip };
+}
+
+const doneKey = (entryId, key) => `${entryId}|${key}`;
+
+/**
+ * Eén doorlopende lijst in plaats van een lijst per week. Wat je afvinkt of al in huis hebt, wordt per maaltijd
+ * onthouden: het komt niet terug, en een later ingeplande maaltijd zet alleen zijn eigen deel erbij.
+ * Afgevinkte artikelen blijven zichtbaar op de dag dat je ze afvinkt (zodat je het kunt terugdraaien).
+ */
+export function getRunningList(today = localToday()) {
+  const db = getDb();
+  const win = runningWindow(today);
+  const { plan, entries } = shoppingEntries(win.start, win.end);
+  const done = new Map(db.prepare('SELECT * FROM shopping_done').all().map((r) => [doneKey(r.plan_entry_id, r.item_key), r]));
+  const choices = new Map(db.prepare('SELECT item_key, package_choice FROM shopping_state WHERE week = ? AND package_choice IS NOT NULL').all(RUNNING)
+    .map((r) => [r.item_key, r.package_choice]));
+  const packagesFor = packagesLookup();
+  const stateOf = (entry, key) => done.get(doneKey(entry.id, key));
+  const open = buildShoppingList(entries, { packagesFor, choices, include: (e, k) => !stateOf(e, k) });
+  const bought = buildShoppingList(entries, {
+    packagesFor, choices, include: (e, k) => { const d = stateOf(e, k); return d?.kind === 'checked' && d.at === today && !d.hidden; },
+  });
+  const have = buildShoppingList(entries, { packagesFor, choices, include: (e, k) => stateOf(e, k)?.kind === 'have' });
+  const openKeys = new Set(open.items.map((i) => i.key));
+  const items = [
+    ...open.items.map((i) => ({ ...i, checked: false, have: false })),
+    ...bought.items.filter((i) => !openKeys.has(i.key)).map((i) => ({ ...i, checked: true, have: false })),
+    ...have.items.filter((i) => !openKeys.has(i.key)).map((i) => ({ ...i, checked: false, have: true })),
+  ];
+  // Zelfde artikel zowel gekocht als in huis: één keer tonen
+  const seen = new Set();
+  const unique = items.filter((i) => (seen.has(i.key) ? false : seen.add(i.key)));
+  unique.sort((a, b) => a.category.localeCompare(b.category, 'nl') || a.name.localeCompare(b.name, 'nl'));
+  // Wanneer gebruik je het? De datums van de maaltijden waarvoor het op de lijst staat
+  const dateOf = new Map(db.prepare('SELECT id, date FROM meal_plan WHERE date BETWEEN ? AND ?').all(win.start, win.end).map((r) => [r.id, r.date]));
+  for (const i of unique) i.dates = [...new Set(i.entry_ids.map((id) => dateOf.get(id)).filter(Boolean))].sort();
+  // Eigen boodschappen: afgevinkt op een eerdere dag = klaar
+  db.prepare('DELETE FROM shopping_extras WHERE week = ? AND checked = 1 AND (checked_at IS NULL OR checked_at < ?)').run(RUNNING, today);
+  const extras = db.prepare('SELECT * FROM shopping_extras WHERE week = ? ORDER BY id').all(RUNNING).map((e) => ({ ...e, checked: !!e.checked }));
+  return { running: true, today, ...win, items: unique, total_cents: open.total_cents, extras, meals: plan.length };
+}
+
+/** Afvinken (gekocht) of weer open zetten, voor alle maaltijden op de lijst die dit artikel nodig hebben. */
+export function setRunningState(key, kind, on, today = localToday()) {
+  const db = getDb();
+  if (!on) {
+    // Vinkje weg: alleen wat vandaag is afgevinkt (eerdere boodschappen blijven gekocht); ‘toch kopen’ haalt alles weg
+    if (kind === 'checked') db.prepare("DELETE FROM shopping_done WHERE item_key = ? AND kind = 'checked' AND at = ? AND hidden = 0").run(key, today);
+    else db.prepare('DELETE FROM shopping_done WHERE item_key = ? AND kind = ?').run(key, kind);
+    return;
+  }
+  const item = getRunningList(today).items.find((i) => i.key === key && !i.checked && !i.have);
+  if (!item) return;
+  const ins = db.prepare(`INSERT INTO shopping_done (plan_entry_id, item_key, kind, at, hidden) VALUES (?, ?, ?, ?, 0)
+    ON CONFLICT(plan_entry_id, item_key) DO UPDATE SET kind = excluded.kind, at = excluded.at, hidden = 0`);
+  tx(() => { for (const id of item.entry_ids) ins.run(id, key, kind, today); });
+}
+
+export function setRunningPackage(key, choice) {
+  setShoppingPackage(RUNNING, key, choice);
+}
+
+/** Klaar met boodschappen: afgevinkte artikelen en eigen boodschappen van de lijst halen. */
+export function finishRunningShopping(today = localToday()) {
+  return tx((db) => {
+    const hidden = db.prepare("UPDATE shopping_done SET hidden = 1 WHERE kind = 'checked' AND hidden = 0").run().changes;
+    const extras = db.prepare('DELETE FROM shopping_extras WHERE week = ? AND checked = 1').run(RUNNING).changes;
+    return { moved: Number(hidden), extras_removed: Number(extras), today };
+  });
+}
+
+/** Eenmalig bij v4.19: wat deze week al was afgevinkt of in huis was, en de eigen boodschappen, overnemen. */
+export function migrateToRunningList() {
+  if (getSetting('shopping_running_v1')) return;
+  const db = getDb();
+  const today = localToday();
+  const dow = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const monday = addDays(today, -dow);
+  try {
+    for (const week of [addDays(monday, -7), monday]) {
+      const list = getShoppingList(week);
+      const ins = db.prepare('INSERT OR IGNORE INTO shopping_done (plan_entry_id, item_key, kind, at, hidden) VALUES (?, ?, ?, ?, 1)');
+      for (const item of list.items) {
+        if (!item.checked && !item.have) continue;
+        for (const id of item.entry_ids) ins.run(id, item.key, item.have ? 'have' : 'checked', today);
+      }
+    }
+    db.prepare(`INSERT OR IGNORE INTO shopping_state (week, item_key, package_choice)
+      SELECT ?, item_key, package_choice FROM shopping_state WHERE week = ? AND package_choice IS NOT NULL`).run(RUNNING, monday);
+    db.prepare('UPDATE shopping_extras SET week = ? WHERE checked = 0 AND week >= ?').run(RUNNING, addDays(monday, -7));
+  } catch (err) {
+    console.warn(`Boodschappenlijst omzetten mislukt: ${err.message}`);
+  }
+  setSetting('shopping_running_v1', true);
 }
 
 export function setShoppingCheck(week, key, checked) {
@@ -940,7 +1089,7 @@ export function shoppingCheckedToHave(week) {
 
 // Geheimen gaan nooit mee in een back-up en blijven bij terugzetten behouden.
 const SECRET_SETTINGS = ['anthropic_api_key', 'calendar_token', 'ha_token', 'homeassistant_token', 'homeassistant_url', 'homeassistant_app_url', 'homeassistant_images', 'mcp_tokens'];
-const BACKUP_TABLES = ['ingredients', 'ingredient_packages', 'recipes', 'recipe_ingredients', 'meal_plan', 'plan_extras', 'shopping_state', 'shopping_extras', 'settings', 'people', 'food_log', 'weight_log'];
+const BACKUP_TABLES = ['ingredients', 'ingredient_packages', 'recipes', 'recipe_ingredients', 'meal_plan', 'plan_extras', 'shopping_state', 'shopping_done', 'shopping_extras', 'settings', 'people', 'food_log', 'weight_log'];
 
 export function exportAll() {
   const db = getDb();
@@ -980,7 +1129,7 @@ export function addShoppingExtra(week, name) {
 }
 
 export function updateShoppingExtra(id, checked) {
-  getDb().prepare('UPDATE shopping_extras SET checked = ? WHERE id = ?').run(checked ? 1 : 0, id);
+  getDb().prepare('UPDATE shopping_extras SET checked = ?, checked_at = ? WHERE id = ?').run(checked ? 1 : 0, checked ? localToday() : null, id);
 }
 
 export function deleteShoppingExtra(id) {

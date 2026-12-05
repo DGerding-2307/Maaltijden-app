@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { syncBuiltins, OFF_CATEGORY_BY_NAME } from './seed.js';
-import { fixIngredientLinksV49 } from './repo.js';
+import { fixIngredientLinksV49, migrateToRunningList } from './repo.js';
 import { moveNutsToOwnCategory } from './ingredient-check.js';
 
 const SCHEMA = `
@@ -148,6 +148,17 @@ CREATE TABLE IF NOT EXISTS stock_cooks (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Doorlopende boodschappenlijst (v4.19): per geplande maaltijd onthouden welk artikel al gekocht of in huis is.
+-- Zo komt het niet terug, en een later ingeplande maaltijd zet alleen zijn eigen deel op de lijst.
+CREATE TABLE IF NOT EXISTS shopping_done (
+  plan_entry_id INTEGER NOT NULL REFERENCES meal_plan(id) ON DELETE CASCADE,
+  item_key TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'checked', -- checked (gekocht) | have (al in huis)
+  at TEXT NOT NULL,                     -- datum van afvinken
+  hidden INTEGER NOT NULL DEFAULT 0,    -- afgevinkt en van de lijst gehaald
+  PRIMARY KEY (plan_entry_id, item_key)
+);
+
 CREATE TABLE IF NOT EXISTS shopping_extras (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   week TEXT NOT NULL,
@@ -259,6 +270,8 @@ export function openDatabase(file = process.env.DB_FILE || path.resolve('data/ma
     const fixed = fixIngredientLinksV49();
     if (fixed.relinked || fixed.linked) console.log(`Koppelingen hersteld: ${fixed.relinked} omgezet, ${fixed.linked} nieuw gekoppeld`);
   }
+  // v4.19: van een lijst per week naar één doorlopende boodschappenlijst
+  migrateToRunningList();
   if (appVersion) setSetting('app_version', appVersion);
   return db;
 }
@@ -325,6 +338,8 @@ const MIGRATIONS = [
   ['recipes', 'image_thumb', 'TEXT'],
   // v4.18: een ander recept als ingrediënt (bv. pizzadeeg in een pizza); hoeveelheid in porties
   ['recipe_ingredients', 'sub_recipe_id', 'INTEGER REFERENCES recipes(id) ON DELETE SET NULL'],
+  // v4.19: afgevinkte eigen boodschappen verdwijnen de dag erna van de doorlopende lijst
+  ['shopping_extras', 'checked_at', 'TEXT'],
 ];
 
 function migrate(db) {

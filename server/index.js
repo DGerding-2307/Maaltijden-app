@@ -607,6 +607,20 @@ export function createApp() {
   api.put('/shopping/extras/:id', wrap((req) => repo.updateShoppingExtra(Number(req.params.id), req.body.checked)));
   api.delete('/shopping/extras/:id', wrap((req) => repo.deleteShoppingExtra(Number(req.params.id))));
 
+  // ---- Doorlopende boodschappenlijst (v4.19): niet meer per week, maar vanaf vandaag tot je volgende boodschappendag ----
+  api.get('/shopping/lopend', wrap(() => {
+    const list = repo.getRunningList();
+    const inStock = stock.stockByIngredient();
+    for (const item of list.items) item.in_stock_g = item.ingredient_id ? inStock.get(item.ingredient_id) || 0 : 0;
+    return list;
+  }));
+  api.put('/shopping/lopend/check', wrap((req) => stock.checkRunningItem(String(req.body.key), !!req.body.checked, { grams: req.body.grams, best_before: req.body.best_before })));
+  api.put('/shopping/lopend/have', wrap((req) => repo.setRunningState(String(req.body.key), 'have', !!req.body.have) || { ok: true }));
+  api.put('/shopping/lopend/package', wrap((req) => repo.setRunningPackage(String(req.body.key), req.body.choice) || { ok: true }));
+  api.put('/shopping/lopend/dag', wrap((req) => ({ weekday: repo.setShoppingWeekday(req.body.weekday) })));
+  api.post('/shopping/lopend/klaar', wrap(() => repo.finishRunningShopping()));
+  api.post('/shopping/lopend/extras', wrap((req) => repo.addShoppingExtra(repo.RUNNING, String(req.body.name || '').trim()) || { ok: true }));
+
   // ---- Back-up ----
   api.get('/backup', (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="maaltijden-backup-${new Date().toISOString().slice(0, 10)}.json"`);

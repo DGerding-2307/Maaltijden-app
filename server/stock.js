@@ -238,6 +238,35 @@ export function checkShoppingItem(week, key, checked, { grams = null, best_befor
   return { checked: true, stock_added: added };
 }
 
+/**
+ * Doorlopende lijst (v4.19): afvinken = gekocht en in voorraad, net als bij de lijst per week.
+ * De voorraad krijgt als ‘week’ lopend:<datum>, zodat het vinkje weghalen die pakken weer kan terugnemen.
+ */
+export function checkRunningItem(key, checked, { grams = null, best_before = null } = {}) {
+  const db = getDb();
+  const today = repo.localToday();
+  const tag = `${repo.RUNNING}:${today}`;
+  if (!checked) {
+    repo.setRunningState(key, 'checked', false, today);
+    const removed = db.prepare('DELETE FROM stock_items WHERE week = ? AND item_key = ?').run(tag, key).changes;
+    return { checked: false, stock_removed: Number(removed) };
+  }
+  const item = repo.getRunningList(today).items.find((i) => i.key === key && !i.checked && !i.have);
+  if (!item) return { checked: true, stock_added: [] };
+  if (!item.ingredient_id) {
+    repo.setRunningState(key, 'checked', true, today);
+    return { checked: true, stock_added: [] };
+  }
+  const packs = [];
+  if (Number(grams) > 0) packs.push({ grams: Number(grams), count: 1 });
+  else for (const p of item.package_picks || []) if (p.grams > 0) packs.push({ grams: p.grams, count: p.count || 1 });
+  if (!packs.length) return { checked: false, needs_grams: true, name: item.name, suggested_grams: item.grams || null };
+  repo.setRunningState(key, 'checked', true, today);
+  const added = [];
+  for (const p of packs) added.push(...addStock({ ingredient_id: item.ingredient_id, grams: p.grams, count: p.count, best_before, source: 'shop', week: tag, item_key: key }));
+  return { checked: true, stock_added: added };
+}
+
 /** Na een scan: wat weten we al van deze barcode (ingrediënt + pakgewicht)? */
 export function barcodeInfo(ean) {
   const known = knownBarcode(ean);

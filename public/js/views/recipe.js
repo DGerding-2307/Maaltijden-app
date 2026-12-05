@@ -186,7 +186,7 @@ export async function render(root, params) {
           </div>
           <p class="muted small">Naar verhouding van de verpakking. ${priceSummary()}${r.missing_price ? ` ${r.missing_price} ingrediënt(en) zonder prijs.` : ''}
             <a href="#/ingredienten">Prijzen beheren</a></p>
-          <button class="btn btn-ghost full" data-add-shopping>🛒 Op boodschappenlijst (deze week)</button>
+          <button class="btn btn-ghost full" data-add-shopping>🛒 Op de boodschappenlijst</button>
         </section>
 
         <section class="card nutrition-card">
@@ -400,9 +400,9 @@ export async function render(root, params) {
         return;
       }
       if (t.closest('[data-add-shopping]')) {
-        // Plan het recept vandaag in zonder moment, zodat het op de boodschappenlijst van deze week komt.
+        // Plan het recept vandaag in zonder moment, zodat het op de boodschappenlijst komt.
         await api.post('/plan', { date: todayISO(), meal: 'extra', recipe_id: r.id, servings: persons });
-        toast('Toegevoegd aan de boodschappenlijst van deze week', 'success');
+        toast('Staat op de boodschappenlijst', 'success');
         return;
       }
       if (t.closest('[data-delete]')) {

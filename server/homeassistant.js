@@ -77,7 +77,7 @@ export function todayOverview(baseUrl = '') {
   const extra = day.entries.filter((e) => !meals.includes(e.meal)).map(toItem);
 
   // Boodschappen van deze week die nog gehaald moeten worden (zonder voorraadkast en ‘al in huis’)
-  const shop = repo.getShoppingList(mondayOf(new Date(`${today}T12:00:00`)), 7);
+  const shop = repo.getRunningList(today);
   const open = shop.items.filter((i) => !i.checked && !i.have && !i.pantry);
   const openExtras = shop.extras.filter((x) => !x.checked);
   const openCost = open.reduce((s, i) => s + (i.cost_cents || 0), 0);
@@ -214,7 +214,7 @@ export function haSensors(baseUrl = '') {
   });
 
   // Boodschappen
-  const shop = repo.getShoppingList(monday, 7);
+  const shop = repo.getRunningList(today);
   const open = shop.items.filter((i) => !i.checked && !i.have && !i.pantry);
   const openExtras = shop.extras.filter((x) => !x.checked);
   const perCat = {};
