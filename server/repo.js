@@ -2,7 +2,7 @@
 import { getDb, tx, getSetting, setSetting } from './db.js';
 import { computeRecipe, buildShoppingList, NUTRIENTS, effectiveAmount, gramsFor, pricePerGram, packageOptions, plannedPortion } from './calc.js';
 import { addDays } from './seed.js';
-import { CATEGORIES, byStoreOrder } from './categories.js';
+import { AGF, VV, OV, CATEGORIES, DEFAULT_CATEGORIES, byStoreOrder, useCategories, categoryEmojis, categoryRenames, currentCategory } from './categories.js';
 import { guessCategory, canonicalCategory, fromLegacyCategory, moveToJumboCategories } from './ingredient-check.js';
 
 const ING_FIELDS = [
@@ -684,7 +684,7 @@ export function getPlan(start, days = 7) {
         cost_cents: row.leftover_of || row.no_shopping ? 0 : c.cost_total_cents,
         cost_per_serving_cents: c.cost_per_serving_cents,
         // Zit er al vlees, vis of een vleesvervanger in? Anders biedt de planner '+ vlees' aan.
-        has_meat: c.lines.some((l) => l.ingredient?.category === 'Vlees, vis & vega'),
+        has_meat: c.lines.some((l) => l.ingredient?.category === currentCategory(VV)),
       };
     }
     const extras = extrasFor(row.id);
@@ -966,6 +966,24 @@ export function runningWindow(today = localToday()) {
   return { start: today, end: addDays(nextTrip, -1), weekday, next_trip: nextTrip };
 }
 
+const extraRows = () => getDb().prepare('SELECT * FROM shopping_extras WHERE week = ? ORDER BY id').all(RUNNING);
+
+/** Eigen boodschappen die een ingrediënt zijn, als ‘maaltijd’ voor buildShoppingList (id: x<nummer>). */
+function extraEntries() {
+  const ingStmt = getDb().prepare('SELECT * FROM ingredients WHERE id = ?');
+  return extraRows().filter((x) => x.ingredient_id).map((x) => {
+    const ingredient = ingStmt.get(x.ingredient_id);
+    const piece = Number(ingredient.unit_weight_g) || 0;
+    const grams = (Number(ingredient.package_grams) || piece) * x.count;
+    // In stuks als dat mooi uitkomt (10 eieren), anders in gram; zonder gewicht alleen het aantal
+    const whole = piece > 0 && Math.abs(grams / piece - Math.round(grams / piece)) < 0.01;
+    const row = !grams ? { quantity: x.count, unit: 'stuk' } : whole ? { quantity: Math.round(grams / piece), unit: 'stuk' } : { quantity: grams, unit: 'g', grams };
+    return { id: `x${x.id}`, extra: x, servings: 1, recipe: { servings: 1, title: 'eigen boodschap' }, rows: [{ name: ingredient.name, ingredient, amount_rule: 'none', ...row }] };
+  });
+}
+
+const extraState = (x) => (x.checked ? { kind: 'checked', at: x.checked_at, hidden: 0 } : x.have ? { kind: 'have' } : undefined);
+
 const doneKey = (entryId, key) => `${entryId}|${key}`;
 
 /**
@@ -976,12 +994,15 @@ const doneKey = (entryId, key) => `${entryId}|${key}`;
 export function getRunningList(today = localToday()) {
   const db = getDb();
   const win = runningWindow(today);
+  // Eigen boodschappen: afgevinkt of ‘al in huis’ op een eerdere dag = klaar
+  db.prepare('DELETE FROM shopping_extras WHERE week = ? AND (checked = 1 OR have = 1) AND (checked_at IS NULL OR checked_at < ?)').run(RUNNING, today);
   const { plan, entries } = shoppingEntries(win.start, win.end);
+  entries.push(...extraEntries());
   const done = new Map(db.prepare('SELECT * FROM shopping_done').all().map((r) => [doneKey(r.plan_entry_id, r.item_key), r]));
   const choices = new Map(db.prepare('SELECT item_key, package_choice FROM shopping_state WHERE week = ? AND package_choice IS NOT NULL').all(RUNNING)
     .map((r) => [r.item_key, r.package_choice]));
   const packagesFor = packagesLookup();
-  const stateOf = (entry, key) => done.get(doneKey(entry.id, key));
+  const stateOf = (entry, key) => (entry.extra ? extraState(entry.extra) : done.get(doneKey(entry.id, key)));
   const open = buildShoppingList(entries, { packagesFor, choices, include: (e, k) => !stateOf(e, k) });
   const bought = buildShoppingList(entries, {
     packagesFor, choices, include: (e, k) => { const d = stateOf(e, k); return d?.kind === 'checked' && d.at === today && !d.hidden; },
@@ -999,12 +1020,16 @@ export function getRunningList(today = localToday()) {
   unique.sort(byStoreOrder);
   // Wanneer gebruik je het? De datums van de maaltijden waarvoor het op de lijst staat
   const dateOf = new Map(db.prepare('SELECT id, date FROM meal_plan WHERE date BETWEEN ? AND ?').all(win.start, win.end).map((r) => [r.id, r.date]));
-  for (const i of unique) i.dates = [...new Set(i.entry_ids.map((id) => dateOf.get(id)).filter(Boolean))].sort();
-  // Eigen boodschappen: afgevinkt op een eerdere dag = klaar
-  db.prepare('DELETE FROM shopping_extras WHERE week = ? AND checked = 1 AND (checked_at IS NULL OR checked_at < ?)').run(RUNNING, today);
-  const extras = db.prepare('SELECT * FROM shopping_extras WHERE week = ? ORDER BY id').all(RUNNING).map((e) => ({ ...e, checked: !!e.checked }));
+  for (const i of unique) {
+    i.dates = [...new Set(i.entry_ids.map((id) => dateOf.get(id)).filter(Boolean))].sort();
+    i.extra_ids = i.entry_ids.filter(isExtraId).map(extraId);
+  }
+  const extras = extraRows().filter((x) => !x.ingredient_id).map((e) => ({ ...e, checked: !!e.checked }));
   return { running: true, today, ...win, items: unique, total_cents: open.total_cents, extras, meals: plan.length };
 }
+
+const isExtraId = (id) => String(id).startsWith('x');
+const extraId = (id) => Number(String(id).slice(1));
 
 /** Afvinken (gekocht) of weer open zetten, voor alle maaltijden op de lijst die dit artikel nodig hebben. */
 export function setRunningState(key, kind, on, today = localToday()) {
@@ -1013,13 +1038,23 @@ export function setRunningState(key, kind, on, today = localToday()) {
     // Vinkje weg: alleen wat vandaag is afgevinkt (eerdere boodschappen blijven gekocht); ‘toch kopen’ haalt alles weg
     if (kind === 'checked') db.prepare("DELETE FROM shopping_done WHERE item_key = ? AND kind = 'checked' AND at = ? AND hidden = 0").run(key, today);
     else db.prepare('DELETE FROM shopping_done WHERE item_key = ? AND kind = ?').run(key, kind);
+    if (/^i\d+$/.test(key)) {
+      db.prepare(`UPDATE shopping_extras SET ${kind === 'have' ? 'have' : 'checked'} = 0, checked_at = NULL
+        WHERE week = ? AND ingredient_id = ? AND ${kind === 'have' ? 'have' : 'checked'} = 1`).run(RUNNING, Number(key.slice(1)));
+    }
     return;
   }
   const item = getRunningList(today).items.find((i) => i.key === key && !i.checked && !i.have);
   if (!item) return;
   const ins = db.prepare(`INSERT INTO shopping_done (plan_entry_id, item_key, kind, at, hidden) VALUES (?, ?, ?, ?, 0)
     ON CONFLICT(plan_entry_id, item_key) DO UPDATE SET kind = excluded.kind, at = excluded.at, hidden = 0`);
-  tx(() => { for (const id of item.entry_ids) ins.run(id, key, kind, today); });
+  const insExtra = db.prepare(`UPDATE shopping_extras SET ${kind === 'have' ? 'have' : 'checked'} = 1, checked_at = ? WHERE id = ?`);
+  tx(() => {
+    for (const id of item.entry_ids) {
+      if (isExtraId(id)) insExtra.run(today, extraId(id));
+      else ins.run(id, key, kind, today);
+    }
+  });
 }
 
 export function setRunningPackage(key, choice) {
@@ -1105,25 +1140,128 @@ export function exportAll() {
 
 export function importAll(data) {
   if (data?.app !== 'maaltijden' || !data.tables) throw Object.assign(new Error('Dit is geen back-up van de Maaltijden-app'), { status: 400 });
-  return tx((db) => {
-    const secrets = db.prepare(`SELECT key, value FROM settings WHERE key IN (${SECRET_SETTINGS.map(() => '?').join(',')})`).all(...SECRET_SETTINGS);
-    db.exec('PRAGMA defer_foreign_keys = ON');
-    for (const t of [...BACKUP_TABLES].reverse()) db.prepare(`DELETE FROM ${t}`).run();
-    const counts = {};
-    for (const t of BACKUP_TABLES) {
-      const rows = data.tables[t] || [];
-      const cols = db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
-      for (const row of rows) {
-        if (t === 'settings' && SECRET_SETTINGS.includes(row.key)) continue;
-        const keys = Object.keys(row).filter((k) => cols.includes(k));
-        db.prepare(`INSERT INTO ${t} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...keys.map((k) => row[k]));
+  try {
+    return tx((db) => {
+      const secrets = db.prepare(`SELECT key, value FROM settings WHERE key IN (${SECRET_SETTINGS.map(() => '?').join(',')})`).all(...SECRET_SETTINGS);
+      db.exec('PRAGMA defer_foreign_keys = ON');
+      for (const t of [...BACKUP_TABLES].reverse()) db.prepare(`DELETE FROM ${t}`).run();
+      const counts = {};
+      for (const t of BACKUP_TABLES) {
+        const rows = data.tables[t] || [];
+        const cols = db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+        for (const row of rows) {
+          if (t === 'settings' && SECRET_SETTINGS.includes(row.key)) continue;
+          const keys = Object.keys(row).filter((k) => cols.includes(k));
+          db.prepare(`INSERT INTO ${t} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...keys.map((k) => row[k]));
+        }
+        counts[t] = rows.length;
       }
-      counts[t] = rows.length;
+      useCategories(getSetting('categories')); // de back-up kan eigen afdelingen hebben
+      moveToJumboCategories(db); // back-up van vóór v4.21
+      for (const sec of secrets) db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(sec.key, sec.value);
+      return counts;
+    });
+  } finally { useCategories(getSetting('categories')); } // ook als het terugzetten mislukt
+}
+
+// ---------- Afdelingen ----------
+
+/** De app rekent met deze afdelingen (groente meetellen, vlees erbij kiezen); hernoemen mag, verwijderen niet. */
+const FIXED_CATEGORIES = [AGF, VV, OV];
+
+/** Voor de keuzelijsten en emoji in de app. */
+export const categoryMeta = () => ({
+  categories: [...CATEGORIES], category_emoji: categoryEmojis(),
+  category_roles: { veg: currentCategory(AGF), meat: currentCategory(VV) },
+});
+
+export function listCategories() {
+  const counts = new Map(getDb().prepare('SELECT category, COUNT(*) AS c FROM ingredients GROUP BY category').all().map((r) => [r.category, r.c]));
+  const emoji = categoryEmojis();
+  const fixed = FIXED_CATEGORIES.map(currentCategory);
+  const defaults = DEFAULT_CATEGORIES.map((d) => currentCategory(d.name));
+  return CATEGORIES.map((name) => ({
+    name, emoji: emoji[name] || '🛒', count: counts.get(name) || 0,
+    can_delete: !fixed.includes(name), can_rename: name !== OV,
+    default_rank: name === OV ? defaults.length : defaults.indexOf(name), // -1 = zelf toegevoegd
+  }));
+}
+
+/**
+ * De hele lijst opslaan, in de gewenste volgorde: [{ was, name, emoji }]. `was` is de huidige naam, leeg bij een
+ * nieuwe afdeling. Wat er niet meer in staat, wordt verwijderd; de ingrediënten gaan dan naar moves[naam] of Overig.
+ */
+export function saveCategories(list, moves = {}) {
+  const fail = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
+  if (!Array.isArray(list) || !list.length) fail('Geen afdelingen ontvangen');
+  const rows = list.map((c) => ({
+    was: c?.was || null,
+    name: String(c?.name || '').replace(/\s+/g, ' ').trim(),
+    emoji: String(c?.emoji || '').trim().slice(0, 16) || '🛒',
+  }));
+  const seen = new Set();
+  const used = new Set();
+  for (const c of rows) {
+    if (!c.name) fail('Geef de afdeling een naam');
+    if (c.name.length > 50) fail('De naam van een afdeling mag hoogstens 50 tekens zijn');
+    if (seen.has(c.name.toLowerCase())) fail(`‘${c.name}’ bestaat al`);
+    seen.add(c.name.toLowerCase());
+    if (c.was && (!CATEGORIES.includes(c.was) || used.has(c.was))) fail('De afdelingen zijn intussen veranderd. Open Instellingen opnieuw.');
+    used.add(c.was);
+  }
+  if (!rows.some((c) => c.was === OV && c.name === OV)) fail(`‘${OV}’ kun je niet hernoemen of verwijderen`);
+  const to = new Map(rows.filter((c) => c.was).map((c) => [c.was, c.name]));
+  for (const base of FIXED_CATEGORIES) {
+    if (!to.has(currentCategory(base))) fail(`‘${currentCategory(base)}’ kun je niet verwijderen: de app rekent ermee. Hernoemen kan wel.`);
+  }
+  const names = new Set(rows.map((c) => c.name));
+  for (const old of CATEGORIES) if (!to.has(old)) to.set(old, names.has(moves?.[old]) ? moves[old] : OV);
+
+  // Oude namen blijven doorverwijzen, zodat het raden van een afdeling en oude gegevens goed blijven werken
+  const renames = {};
+  for (const [old, now] of [...Object.entries(categoryRenames()).map(([k, v]) => [k, to.get(v) || OV]), ...to]) {
+    if (!names.has(old)) renames[old] = now;
+  }
+  const config = { list: rows.map(({ name, emoji }) => ({ name, emoji })), renames };
+  tx((db) => {
+    const upd = db.prepare('UPDATE ingredients SET category = ? WHERE id = ?');
+    for (const ing of db.prepare('SELECT id, category FROM ingredients').all()) {
+      const now = to.get(ing.category);
+      if (now && now !== ing.category) upd.run(now, ing.id);
     }
-    moveToJumboCategories(db); // back-up van vóór v4.21
-    for (const sec of secrets) db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(sec.key, sec.value);
-    return counts;
+    setSetting('categories', config);
   });
+  useCategories(config);
+  return listCategories();
+}
+
+
+/**
+ * Eigen boodschap op de doorlopende lijst. Is het een ingrediënt (gekozen, of precies dezelfde naam of alias),
+ * dan telt het mee als gewoon artikel: in de goede afdeling, met prijs, en na afvinken in de voorraad.
+ */
+export function addRunningExtra({ name = '', ingredient_id = null, count = 1 } = {}) {
+  const db = getDb();
+  const label = String(name || '').trim();
+  const n = Math.min(99, Math.max(1, Math.round(Number(count)) || 1));
+  let ing = ingredient_id ? getIngredient(Number(ingredient_id)) : null;
+  if (ingredient_id && !ing) throw Object.assign(new Error('Ingrediënt niet gevonden'), { status: 404 });
+  if (!ing && !label) throw Object.assign(new Error('Wat moet er op de lijst?'), { status: 400 });
+  if (!ing) {
+    const target = normalizeName(label);
+    const all = target ? db.prepare('SELECT * FROM ingredients ORDER BY id').all() : [];
+    ing = all.find((i) => normalizeName(i.name) === target)
+      || all.find((i) => String(i.aliases || '').split(',').some((a) => normalizeName(a) === target)) || null;
+  }
+  if (ing) {
+    // Staat hij er al als eigen boodschap? Dan het aantal ophogen
+    const open = db.prepare('SELECT id FROM shopping_extras WHERE week = ? AND ingredient_id = ? AND checked = 0 AND have = 0').get(RUNNING, ing.id);
+    if (open) db.prepare('UPDATE shopping_extras SET count = MIN(99, count + ?) WHERE id = ?').run(n, open.id);
+    else db.prepare('INSERT INTO shopping_extras (week, name, ingredient_id, count) VALUES (?, ?, ?, ?)').run(RUNNING, ing.name, ing.id, n);
+    return { ok: true, name: ing.name, ingredient_id: ing.id, category: ing.category };
+  }
+  addShoppingExtra(RUNNING, n > 1 ? `${n}× ${label}` : label);
+  return { ok: true, name: label, ingredient_id: null, category: null };
 }
 
 export function addShoppingExtra(week, name) {

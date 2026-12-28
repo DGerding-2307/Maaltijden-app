@@ -1,7 +1,7 @@
 // Eten loggen (v4): één paneel met Foto, Zoeken, Barcode en Snel; daarna de ingrediënten aanpassen
 // en een reactie van het maatje. Ook gebruikt om een gelogde maaltijd achteraf aan te passen.
-import { api } from './api.js';
-import { $, $$, esc, num, toast, modal, debounce, todayISO, readImageFile, guessMeal } from './util.js';
+import { api, meta } from './api.js';
+import { CAT_ROLE, $, $$, esc, num, toast, modal, debounce, todayISO, readImageFile, guessMeal } from './util.js';
 import { buddySvg, setMood } from './buddy.js';
 import { scanProduct } from './scan-flow.js';
 
@@ -57,6 +57,7 @@ export function toastAction(message, label, action) {
  * @param onDone    na loggen (met de reactie)
  */
 export function openLog({ personId, meal = guessMeal(), date = todayISO(), start = null, onDone = () => {} }) {
+  meta().catch(() => {}); // welke afdeling groente is
   let chosenMeal = MEALS.includes(meal) ? meal : guessMeal();
   const md = modal(`<div class="sheet">
     <h2>Wat heb je gegeten?</h2>
@@ -208,7 +209,7 @@ export function openLog({ personId, meal = guessMeal(), date = todayISO(), start
 export function ingredientItem(ing, grams = null) {
   return {
     ingredient_id: ing.id, name: ing.name, grams: grams || ing.unit_weight_g || 100, unit_weight_g: ing.unit_weight_g || null, image_url: ing.image_url || null,
-    per100: Object.fromEntries(NUTR.map((k) => [k, Number(ing[k]) || 0])), veg: ing.category === 'Aardappelen, groente & fruit' && !/aardappel|friet|patat/i.test(ing.name),
+    per100: Object.fromEntries(NUTR.map((k) => [k, Number(ing[k]) || 0])), veg: ing.category === CAT_ROLE.veg && !/aardappel|friet|patat/i.test(ing.name),
   };
 }
 

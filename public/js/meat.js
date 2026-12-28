@@ -1,18 +1,17 @@
 // Ingrediënten bij een geplande maaltijd: vlees of vis bij een gerecht zonder vlees, of een hele maaltijd
 // van losse ingrediënten (zonder recept). Hoeveelheden per persoon.
 import { api, meta } from './api.js';
-import { $, $$, esc, num, euro, modal, toast, debounce } from './util.js';
+import { CAT_ROLE, $, $$, esc, num, euro, modal, toast, debounce } from './util.js';
 import { ingThumb } from './ingredient-form.js';
-
-const MEAT = 'Vlees, vis & vega';
 
 /** Lijst met vlees, vis en vleesvervangers (voor keuzelijsten). */
 export async function meatOptions() {
-  return (await api.get('/ingredients')).filter((i) => i.category === MEAT);
+  const [list] = await Promise.all([api.get('/ingredients'), meta()]);
+  return list.filter((i) => i.category === CAT_ROLE.meat);
 }
 
 /** Standaardportie per persoon: 1 stuk als het per stuk gaat, anders 125 g vlees/vis of 100 g. */
-export const defaultPortion = (ing) => (ing.unit_weight_g >= 30 ? { quantity: 1, unit: 'stuk' } : { quantity: ing.category === MEAT ? 125 : 100, unit: 'g' });
+export const defaultPortion = (ing) => (ing.unit_weight_g >= 30 ? { quantity: 1, unit: 'stuk' } : { quantity: ing.category === CAT_ROLE.meat ? 125 : 100, unit: 'g' });
 
 export const meatDialog = (entry, onChange) => extrasDialog(entry, onChange, { mode: 'meat' });
 
@@ -25,7 +24,7 @@ export async function extrasDialog(entry, onChange, { mode = 'meat', onClose } =
   const [all, recipes] = await Promise.all([api.get('/ingredients'), api.get('/recipes')]);
   // Gerechten die als vlees kunnen dienen (vinkje in de recepteditor), niet het gerecht zelf
   const sides = recipes.filter((r) => r.is_side && r.id !== entry.recipe_id);
-  let cat = mode === 'meat' ? MEAT : '';
+  let cat = mode === 'meat' ? CAT_ROLE.meat : '';
   const title = entry.recipe_id ? entry.recipe_title : entry.title;
   const md = modal(`
     <h2>${mode === 'meat' ? `🥩 Vlees of vis bij ${esc(title)}` : '🥕 Maaltijd van losse ingrediënten'}</h2>
@@ -63,7 +62,7 @@ export async function extrasDialog(entry, onChange, { mode = 'meat', onClose } =
       <p class="small muted">Ingrediënten</p>` : '';
     const list = all.filter((i) => (!cat || i.category === cat) && (!q || `${i.name} ${i.aliases || ''}`.toLowerCase().includes(q))).slice(0, 60);
     $('[data-meat-list]', el).innerHTML = list.map((i) => `
-      <button class="meat-option" data-add="${i.id}">${ingThumb(i) || `<span class="ing-thumb meat-emoji">${i.category === MEAT ? '🥩' : '🥕'}</span>`}<span>${esc(i.name)}</span></button>`).join('')
+      <button class="meat-option" data-add="${i.id}">${ingThumb(i) || `<span class="ing-thumb meat-emoji">${i.category === CAT_ROLE.meat ? '🥩' : '🥕'}</span>`}<span>${esc(i.name)}</span></button>`).join('')
       || '<p class="muted">Niets gevonden. Nieuwe ingrediënten voeg je toe bij Ingrediënten.</p>';
   };
   drawCurrent();

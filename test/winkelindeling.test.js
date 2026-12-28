@@ -82,12 +82,6 @@ test('een oude afdeling via opslaan of een oude back-up komt goed terecht', () =
   assert.ok(Object.keys(LEGACY_CATEGORIES).every((c) => !CATEGORIES.includes(c)));
 });
 
-test('emoji in de app: dezelfde afdelingen in dezelfde volgorde', async () => {
-  const fs = await import('node:fs');
-  const src = fs.readFileSync(new URL('../public/js/util.js', import.meta.url), 'utf8').match(/CAT_EMOJI = (\{[\s\S]*?\n\});/)[1];
-  assert.deepEqual(Object.keys(new Function(`return ${src}`)()), CATEGORIES);
-});
-
 test('boodschappenlijst staat in winkelvolgorde', () => {
   const today = new Date().toLocaleDateString('sv-SE');
   const names = ['doperwten diepvries', 'yoghurt', 'spaghetti', 'volkorenbrood', 'ijsbergsla', 'kipdij'];

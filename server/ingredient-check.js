@@ -2,7 +2,7 @@
 // De afdeling wordt geraden uit de (Nederlandse) naam. Het blijft een suggestie: je past hem zelf aan.
 import { getDb, getSetting, setSetting } from './db.js';
 import { CATEGORIES, BUILTIN_INGREDIENT_CATEGORY } from './seed.js';
-import { AGF, VV, KV, BR, OB, KT, WK, CO, SN, NZ, FR, BW, ZU, DV, LEGACY_CATEGORIES } from './categories.js';
+import { AGF, VV, KV, BR, OB, KT, WK, CO, SN, NZ, FR, BW, ZU, DV, LEGACY_CATEGORIES, currentCategory, categoryRenames, isOwnCategory } from './categories.js';
 
 // Eerste treffer wint, dus specifiek vóór algemeen (‘kipkruiden’ is kruiden, ‘pindakaas’ is beleg, ‘olijfolie’ is olie).
 // Korte stammen staan tussen woordgrenzen (\b), zodat ‘ham’ niet in ‘champignon’ en ‘ui’ niet in ‘fruit’ wordt gevonden.
@@ -47,8 +47,10 @@ export function normalize(s) {
     .replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/** Raad de afdeling uit de naam. null = geen idee. */
-export function guessCategory(name) {
+/** Raad de afdeling uit de naam, zoals die nu heet. null = geen idee. */
+export const guessCategory = (name) => currentCategory(guessBase(name));
+
+function guessBase(name) {
   const n = String(name || '').toLowerCase();
   const plain = normalize(name);
   for (const [cat, re] of RULES) if (re.test(n) || re.test(plain)) return cat;
@@ -58,9 +60,9 @@ export function guessCategory(name) {
 /** Oude afdeling (van vóór v4.21) + naam → de nieuwe afdeling. null = geen oude afdeling. */
 export function fromLegacyCategory(category, name) {
   const options = LEGACY_CATEGORIES[category];
-  if (!options) return null;
+  if (!options || CATEGORIES.includes(category)) return null;
   const n = String(name || '').trim().toLowerCase();
-  return [BUILTIN_INGREDIENT_CATEGORY.get(n), guessCategory(n)].find((c) => options.includes(c)) || options[0];
+  return currentCategory([BUILTIN_INGREDIENT_CATEGORY.get(n), guessBase(n)].find((c) => options.includes(c)) || options[0]);
 }
 
 /** Een afdeling die niet in de lijst staat (bv. ‘groente’ of ‘vlees’) naar de juiste afdeling. */
@@ -69,6 +71,7 @@ export function canonicalCategory(value) {
   if (!v) return null;
   const exact = CATEGORIES.find((c) => c.toLowerCase() === v.toLowerCase());
   if (exact) return exact;
+  if (categoryRenames()[v]) return currentCategory(v);
   const n = normalize(v);
   const words = (c) => normalize(c).split(' ').filter((w) => w.length >= 4);
   // Eerst een heel woord (‘vleeswaren’), dan pas een deel ervan (‘vlees’ in ‘rundvlees’)
@@ -98,7 +101,8 @@ export function checkIngredients() {
   const categorie = [];
   for (const ing of all) {
     const valid = CATEGORIES.includes(ing.category);
-    const builtin = BUILTIN_INGREDIENT_CATEGORY.get(ing.name.toLowerCase());
+    if (isOwnCategory(ing.category)) continue; // bewust in een eigen afdeling gezet
+    const builtin = currentCategory(BUILTIN_INGREDIENT_CATEGORY.get(ing.name.toLowerCase()));
     const guess = guessCategory(ing.name);
     let suggestion = null;
     let reden = null;
@@ -196,7 +200,7 @@ export function mergeIngredients(keepId, dropId) {
 
   db.exec('BEGIN');
   try {
-    for (const table of ['recipe_ingredients', 'plan_extras', 'food_log', 'stock_items', 'ingredient_barcodes']) {
+    for (const table of ['recipe_ingredients', 'plan_extras', 'food_log', 'stock_items', 'ingredient_barcodes', 'shopping_extras']) {
       db.prepare(`UPDATE ${table} SET ingredient_id = ? WHERE ingredient_id = ?`).run(keepId, dropId);
     }
     // Verpakkingen: dezelfde grootte bestaat misschien al bij het bewaarde ingrediënt
@@ -234,8 +238,8 @@ export function moveNutsToOwnCategory() {
   const upd = db.prepare('UPDATE ingredients SET category = ? WHERE id = ?');
   let moved = 0;
   for (const ing of db.prepare('SELECT id, name, category FROM ingredients').all()) {
-    if (!['Dranken & overig', 'Kruiden, specerijen & bakken', 'Overig'].includes(ing.category) || guessCategory(ing.name) !== NZ) continue;
-    upd.run(NZ, ing.id);
+    if (!['Dranken & overig', 'Kruiden, specerijen & bakken', 'Overig'].includes(ing.category) || guessBase(ing.name) !== NZ) continue;
+    upd.run(currentCategory(NZ), ing.id);
     moved++;
   }
   setSetting('category_nuts_v414', '1');
@@ -249,12 +253,12 @@ export function moveNutsToOwnCategory() {
  */
 export function moveToJumboCategories(db = getDb()) {
   const all = db.prepare('SELECT id, name, category FROM ingredients').all();
-  if (!all.some((i) => LEGACY_CATEGORIES[i.category])) return 0;
+  if (!all.some((i) => LEGACY_CATEGORIES[i.category] && !CATEGORIES.includes(i.category))) return 0;
   const upd = db.prepare('UPDATE ingredients SET category = ? WHERE id = ?');
   let moved = 0;
   for (const ing of all) {
     let to = fromLegacyCategory(ing.category, ing.name);
-    if (!to && ing.category === VV && !BUILTIN_INGREDIENT_CATEGORY.has(ing.name.toLowerCase()) && guessCategory(ing.name) === KV) to = KV;
+    if (!to && ing.category === VV && !BUILTIN_INGREDIENT_CATEGORY.has(ing.name.toLowerCase()) && guessBase(ing.name) === KV) to = currentCategory(KV);
     if (!to) continue;
     upd.run(to, ing.id);
     moved++;

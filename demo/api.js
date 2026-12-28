@@ -3,7 +3,7 @@
 // Externe diensten (Claude, Open Food Facts, Open Prices) zijn vanuit de demo niet bereikbaar.
 import * as repo from './server/repo.js';
 import { getSetting, setSetting, getDb } from './server/db.js';
-import { CATEGORIES, mondayOf, addDays, missingBuiltinRecipes, restoreBuiltinRecipes } from './server/seed.js';
+import { mondayOf, addDays, missingBuiltinRecipes, restoreBuiltinRecipes } from './server/seed.js';
 import * as tracker from './server/tracker.js';
 import * as buddy from './server/buddy.js';
 import { UNITS } from './server/calc.js';
@@ -29,7 +29,7 @@ function prepareRows(rows = []) {
 // [methode, pad, handler(req)]
 const ROUTES = [
   ['GET', '/meta', () => ({
-    categories: CATEGORIES,
+    ...repo.categoryMeta(),
     units: UNITS,
     tags: repo.listTags(),
     meals: getSetting('meals', ['ontbijt', 'lunch', 'diner']),
@@ -47,6 +47,8 @@ const ROUTES = [
     for (const key of allowed) if (key in req.body) setSetting(key, req.body[key]);
     return { ok: true };
   }],
+  ['GET', '/categories', () => repo.listCategories()],
+  ['PUT', '/categories', (req) => repo.saveCategories(req.body?.categories, req.body?.moves)],
   ['GET', '/changes', () => ({ version: changeCounter })],
   // In de demo (in de browser) is er niets te updaten
   ['GET', '/update', () => ({ current: null, latest: null, update_available: false, can_update: false, demo: true })],

@@ -5,7 +5,7 @@
 //   en bewaren resultaten in een cache-tabel, zodat dezelfde vraag niet opnieuw naar OFF gaat;
 // - geen "zoeken tijdens typen".
 import { getDb } from './db.js';
-import { AGF, VV, KV, BR, OB, KT, WK, CO, SN, NZ, FR, BW, ZU, DV } from './categories.js';
+import { AGF, VV, KV, BR, OB, KT, WK, CO, SN, NZ, FR, BW, ZU, DV, currentCategory } from './categories.js';
 
 const BASE = process.env.OFF_BASE || 'https://world.openfoodfacts.org';
 const USER_AGENT = process.env.OFF_USER_AGENT || 'Maaltijden-app/2.0 (zelfgehoste maaltijdplanner)';
@@ -145,9 +145,9 @@ const GENERIC_TAG = /plant-based|cereals-and-potatoes|cereals-and-their-products
  */
 export function categoryFromOff(tags = []) {
   const list = (tags || []).filter((t) => !GENERIC_TAG.test(t));
-  if (list.some((t) => /frozen/.test(t))) return DV;
+  if (list.some((t) => /frozen/.test(t))) return currentCategory(DV);
   for (let i = list.length - 1; i >= 0; i--) {
-    for (const [re, cat] of CATEGORY_RULES) if (re.test(list[i])) return cat;
+    for (const [re, cat] of CATEGORY_RULES) if (re.test(list[i])) return currentCategory(cat);
   }
   return null;
 }

@@ -1,6 +1,6 @@
 import { api, meta, askClaude } from '../api.js';
 import {
-  $, $$, esc, euro, num, qty, minutes, toast, modal, confirmDialog, miniMarkdown, todayISO, fmtDate, addDays,
+  CAT_ROLE, $, $$, esc, euro, num, qty, minutes, toast, modal, confirmDialog, miniMarkdown, todayISO, fmtDate, addDays,
   NUTRIENT_LABELS, REFERENCE_INTAKE, meatOffered, servingsForMeal, openExternal,
 } from '../util.js';
 import { recipeThumb } from './recipes.js';
@@ -290,7 +290,7 @@ export async function render(root, params) {
 
   async function planDialog() {
     const [meats, sides] = await Promise.all([meatOptions(), api.get('/recipes').then((l) => l.filter((x) => x.is_side && x.id !== r.id))]);
-    const hasMeat = r.ingredients.some((row) => row.ingredient?.category === 'Vlees, vis & vega');
+    const hasMeat = r.ingredients.some((row) => row.ingredient?.category === CAT_ROLE.meat);
     const md = modal(`
       <h2>📅 ${esc(r.title)} inplannen</h2>
       <form class="form" data-form>
@@ -301,7 +301,7 @@ export async function render(root, params) {
         <label data-meat-row>🥩 Vlees of vis erbij${hasMeat ? ' <span class="muted small">(optioneel)</span>' : ''}
           <select class="input" name="meat"><option value="">– niets extra –</option>
             ${sides.length ? `<optgroup label="Gerechten">${sides.map((x) => `<option value="r${x.id}">${esc(x.title)}</option>`).join('')}</optgroup>` : ''}
-            <optgroup label="Vlees, vis & vega">${meats.map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</optgroup></select></label>
+            <optgroup label="${esc(CAT_ROLE.meat)}">${meats.map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</optgroup></select></label>
         <div class="row end"><button class="btn btn-primary">Inplannen</button></div>
       </form>`);
     const form = $('[data-form]', md.el);

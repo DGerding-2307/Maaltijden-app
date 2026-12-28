@@ -1,4 +1,5 @@
 // Kleine wrapper rond fetch voor de JSON-API.
+import { applyCategories } from './util.js';
 
 async function request(method, url, body) {
   const res = await fetch(`/api${url}`, {
@@ -53,7 +54,7 @@ export function liveSync(reload, interval = 5000) {
 
 let metaCache = null;
 export async function meta(refresh = false) {
-  if (!metaCache || refresh) metaCache = await api.get('/meta');
+  if (!metaCache || refresh) { metaCache = await api.get('/meta'); applyCategories(metaCache); }
   return metaCache;
 }
 

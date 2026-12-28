@@ -3,6 +3,7 @@
 // ook als je later een recept of ingrediënt aanpast.
 import { getDb, tx } from './db.js';
 import { NUTRIENTS, plannedPortion, flattenLines } from './calc.js';
+import { AGF, currentCategory } from './categories.js';
 import { addDays } from './seed.js';
 import * as repo from './repo.js';
 import { cookEaten, uncookEaten } from './stock.js';
@@ -161,8 +162,7 @@ export function updateTargets(personId, { kcal, weight, nutrients = {} }) {
 // Een item: { ingredient_id, name, grams, per100: {kcal, protein, …}, veg }. Zijn er items, dan zijn de
 // voedingswaarden van de regel de som van de items.
 
-const AGF = 'Aardappelen, groente & fruit';
-const isVeg = (ing) => ing?.category === AGF && !/aardappel|friet|patat|krieler|puree/i.test(ing.name || '');
+const isVeg = (ing) => ing?.category === currentCategory(AGF) && !/aardappel|friet|patat|krieler|puree/i.test(ing.name || '');
 
 /** Item voor de ingrediëntenlijst van een log uit een ingrediënt in de database. */
 export function itemFromIngredient(ing, grams) {

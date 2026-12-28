@@ -23,7 +23,7 @@ export function nutriscore(grade) {
 }
 
 export async function render(root, params = {}) {
-  const m = await meta();
+  const m = await meta(true);
   let all = await api.get('/ingredients');
   let q = '';
   let cat = '';

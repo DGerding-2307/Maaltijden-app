@@ -1,5 +1,5 @@
-import { api, liveSync } from '../api.js';
-import { $, $$, esc, euro, CAT_EMOJI, rememberedSet, num, qty, parseISO, toast, confirmDialog, modal } from '../util.js';
+import { api, meta, liveSync } from '../api.js';
+import { debounce, $, $$, esc, euro, CAT_EMOJI, rememberedSet, num, qty, parseISO, toast, confirmDialog, modal } from '../util.js';
 import { say } from '../say.js';
 import { chooseReceipt } from '../receipt.js';
 
@@ -79,6 +79,14 @@ function packagePicker(item) {
   </select>`;
 }
 
+/** Het papieren lijstje: alleen naam, hoeveelheid en prijs van wat je nog moet halen, in winkelvolgorde. */
+function printList(items, extras) {
+  return `<div class="print-list"><h1>Boodschappen</h1><table>
+    ${items.map((i) => `<tr><td>${esc(i.name)}</td><td>${i.package_text ? esc(i.package_text.replace(/^1× (?!.*×)/, '')) : amount(i)}</td><td>${i.cost_cents != null ? euro(i.cost_cents) : ''}</td></tr>`).join('')}
+    ${extras.map((x) => `<tr><td>${esc(x.name)}</td><td></td><td></td></tr>`).join('')}
+  </table></div>`;
+}
+
 export async function render(root, params) {
   let showPantry = localStorage.getItem('showPantry') === '1';
   let data;
@@ -88,7 +96,7 @@ export async function render(root, params) {
   const view = $('.view', root);
 
   async function load() {
-    data = await api.get('/shopping/lopend');
+    [data] = await Promise.all([api.get('/shopping/lopend'), meta(true)]);
     draw();
   }
 
@@ -150,6 +158,7 @@ export async function render(root, params) {
                 ${packagePicker(i)}
                 <span class="for" title="${esc(i.recipes.join(', '))}">voor ${esc(i.recipes.slice(0, 2).join(', '))}${i.recipes.length > 2 ? ` +${i.recipes.length - 2}` : ''}</span>
                 ${i.ingredient_id ? `<a class="mini no-print ing-btn" href="${ingLink(i.ingredient_id)}" title="Ingrediënt aanpassen" aria-label="${esc(i.name)}: ingrediënt aanpassen">✏️</a>` : ''}
+                ${i.extra_ids?.length && !i.checked ? `<button type="button" class="mini danger no-print" data-drop-extra="${i.extra_ids.join(',')}" title="Eigen boodschap weghalen" aria-label="${esc(i.name)}: eigen boodschap weghalen">✕</button>` : ''}
                 <button type="button" class="mini no-print have-btn" data-have="${esc(i.key)}" title="Heb ik al in huis – niet kopen" aria-label="${esc(i.name)} al in huis">🏠</button>
               </label>`).join('')}
           </div>
@@ -177,10 +186,14 @@ export async function render(root, params) {
             <button class="mini danger no-print" data-del-extra="${x.id}" aria-label="Verwijderen">✕</button></li>`).join('')}
         </ul>
         <form class="row no-print" data-add-extra>
-          <input class="input grow" placeholder="Bijv. wc-papier, koffie, fruit…" name="name">
+          <input class="input extra-count" type="number" name="count" min="1" max="99" value="1" aria-label="Aantal">
+          <input class="input grow" placeholder="Bijv. melk, koffie, wc-papier…" name="name" autocomplete="off" aria-label="Wat wil je toevoegen?">
           <button class="btn">Toevoegen</button>
         </form>
-      </section>`;
+        <div class="dep-found no-print" data-extra-hits></div>
+        <p class="muted small no-print">Kies je een ingrediënt, dan komt het in de goede afdeling te staan, met prijs, en gaat het bij afvinken naar je voorraad.</p>
+      </section>
+      ${printList(shown.flatMap(([, list]) => list).filter((i) => !i.checked), cat ? [] : data.extras.filter((x) => !x.checked))}`;
   }
 
   view.addEventListener('change', async (e) => {
@@ -217,11 +230,33 @@ export async function render(root, params) {
   });
   view.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = e.target.name.value.trim();
-    if (!name) return;
-    await api.post('/shopping/lopend/extras', { name });
-    load();
+    const name = e.target.elements.name.value.trim();
+    if (name) await addExtra({ name });
   });
+
+  // Eigen boodschap: een ingrediënt (uit de suggesties of precies dezelfde naam) of vrije tekst
+  async function addExtra(what) {
+    try {
+      const count = Number($('[data-add-extra]', view).elements.count.value) || 1;
+      const r = await api.post('/shopping/lopend/extras', { ...what, count });
+      toast(r.ingredient_id ? `${r.name} staat bij ${r.category}` : `${r.name} staat bij de extra boodschappen`, 'success');
+      ingredients = null;
+      await load();
+    } catch (err) { toast(err.message, 'error'); }
+  }
+  let ingredients = null;
+  const showHits = debounce(async () => {
+    const field = $('[data-add-extra] [name=name]', view);
+    const q = field.value.trim().toLowerCase();
+    ingredients ??= await api.get('/ingredients').catch(() => []);
+    // Eerst namen die met de tekst beginnen
+    const starts = (i) => (i.name.toLowerCase().startsWith(q) ? 0 : 1);
+    const hits = q.length < 2 ? [] : ingredients.filter((i) => `${i.name},${i.aliases || ''}`.toLowerCase().includes(q))
+      .sort((a, b) => starts(a) - starts(b) || a.name.length - b.name.length).slice(0, 6);
+    const box = $('[data-extra-hits]', view);
+    if (box) box.innerHTML = hits.map((i) => `<button type="button" class="dep-hit" data-hit="${i.id}"><span>${CAT_EMOJI[i.category] || '🛒'} ${esc(i.name)}</span><span class="muted small">${esc(i.package_label || '')}${i.price_cents ? ` · ${euro(i.price_cents)}` : ''}</span></button>`).join('');
+  }, 150);
+  view.addEventListener('input', (e) => { if (e.target.matches('[data-add-extra] [name=name]')) showHits(); });
   // Afdeling in- of uitgeklapt: onthouden (toggle bubbelt niet, dus luisteren in de capture-fase)
   view.addEventListener('toggle', (e) => {
     const d = e.target;
@@ -258,14 +293,16 @@ export async function render(root, params) {
       await api.del(`/shopping/extras/${e.target.closest('[data-del-extra]').dataset.delExtra}`);
       load();
     }
-    if (e.target.closest('[data-receipt]')) return chooseReceipt(load);
-    if (e.target.closest('[data-print]')) {
-      // Afdrukken: alle afdelingen tonen, ook de dichtgeklapte
-      const closed = $$('details.shop-cat:not([open])', view);
-      closed.forEach((d) => { d.open = true; });
-      window.print();
-      closed.forEach((d) => { d.open = false; });
+    const drop = e.target.closest('[data-drop-extra]');
+    if (drop) {
+      e.preventDefault(); // de knop staat in het label van het vinkje
+      await Promise.all(drop.dataset.dropExtra.split(',').map((id) => api.del(`/shopping/extras/${id}`)));
+      return load();
     }
+    const hit = e.target.closest('[data-hit]');
+    if (hit) return addExtra({ ingredient_id: Number(hit.dataset.hit) });
+    if (e.target.closest('[data-receipt]')) return chooseReceipt(load);
+    if (e.target.closest('[data-print]')) window.print();
     if (e.target.closest('[data-toggle-cats]')) {
       const all = $$('details.shop-cat', view);
       const openAll = all.some((d) => !d.open);
