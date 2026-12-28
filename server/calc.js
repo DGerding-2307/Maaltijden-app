@@ -1,4 +1,5 @@
 // Rekenlogica: eenheden omrekenen naar grammen, voedingswaarden en prijzen.
+import { byStoreOrder } from './categories.js';
 
 export const NUTRIENTS = ['kcal', 'protein', 'carbs', 'sugar', 'fat', 'sat_fat', 'fiber', 'salt'];
 
@@ -385,6 +386,6 @@ export function buildShoppingList(entries, { packagesFor = () => [], choices = n
       entry_ids: [...entries],
     };
   });
-  list.sort((a, b) => a.category.localeCompare(b.category, 'nl') || a.name.localeCompare(b.name, 'nl'));
+  list.sort(byStoreOrder); // winkelvolgorde
   return { items: list, total_cents: total };
 }

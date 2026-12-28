@@ -2,41 +2,43 @@
 // De afdeling wordt geraden uit de (Nederlandse) naam. Het blijft een suggestie: je past hem zelf aan.
 import { getDb, getSetting, setSetting } from './db.js';
 import { CATEGORIES, BUILTIN_INGREDIENT_CATEGORY } from './seed.js';
-
-const AGF = 'Aardappelen, groente & fruit';
-const VV = 'Vlees, vis & vega';
-const ZU = 'Zuivel, eieren & kaas';
-const BR = 'Brood, ontbijt & beleg';
-const WK = 'Pasta, rijst & wereldkeuken';
-const CO = 'Conserven, soepen & sauzen';
-const KR = 'Kruiden, specerijen & bakken';
-const OL = 'Olie, azijn & smaakmakers';
-const DV = 'Diepvries';
-const NZ = 'Noten & zaden';
-const DR = 'Dranken & overig';
+import { AGF, VV, KV, BR, OB, KT, WK, CO, SN, NZ, FR, BW, ZU, DV, LEGACY_CATEGORIES } from './categories.js';
 
 // Eerste treffer wint, dus specifiek vóór algemeen (‘kipkruiden’ is kruiden, ‘pindakaas’ is beleg, ‘olijfolie’ is olie).
 // Korte stammen staan tussen woordgrenzen (\b), zodat ‘ham’ niet in ‘champignon’ en ‘ui’ niet in ‘fruit’ wordt gevonden.
 const RULES = [
+  // Chips eerst, anders wint de smaak (‘paprika chips’)
+  [SN, /chips\b/],
   // Bake-off en gebak (‘kaneelbroodje’, ‘appelflap’, ‘pizzabroodje’) en verse groentemixen eerst
   [BR, /broodje|flap$|beignet|ovaaltje|croqui|b(o|ö)rek|kaneelknoop|focaccia|croissant|krentenbol/],
   [AGF, /soepgroente|roerbakgroente|wokgroente|groentemix|stamppotgroente/],
+  // Bakproducten staan bij het ontbijt en beleg, niet bij de kruiden (‘cacaopoeder’, ‘poedersuiker’)
+  [OB, /\bsuiker\b|suiker$|\bbloem\b|(tarwe|patent|spelt|rijste|amandel)bloem|\bmeel\b|volkorenmeel|amandelmeel|zelfrijzend|maizena|maïzena|zetmeel|bakpoeder|baksoda|\bgist\b|vanille(suiker|stokje|extract|aroma|essence|poeder)|^vanille$|paneermeel|\bpanko\b|cacao|gelatine|kokosrasp|puddingpoeder|(bak|cake|pannenkoek(en)?)mix/],
   // Gemalen en poeder is altijd het kruidenschap (‘gember gemalen’, ‘paprika poeder mild’), behalve koffie
-  [KR, /^(?!.*koffie).*(\bgemalen\b|\bpoeder\b|poeder$)/],
+  [WK, /^(?!.*koffie).*(\bgemalen\b|\bpoeder\b|poeder$)/],
   // Verse pepers en verse kruiden vóór de gedroogde kruiden
   [AGF, /verse? (kruiden|basilicum|peterselie|koriander|munt|dille|bieslook|rozemarijn|tijm|salie|gember|kurkuma|chilipeper|peper)|\brode pepers?\b|\bgroene pepers?\b|chilipeper|jalapeno|\bpaprika'?s?\b/],
   [DV, /\b(diepvries|bevroren)|diepvries|roomijs|\bijsjes?\b|frites|\bfriet\b|patat|kroketten?\b|bitterballen|loempia|pizza/],
-  [KR, /kruiden|kruidenmix|seasoning|specerij|poeder|gedroogde? (oregano|tijm|basilicum|peterselie|rozemarijn|dille|bieslook|munt|koriander|salie|majoraan|chilipeper)|\bpeper\b|zwarte peper|witte peper|peperkorrels|\bzout\b|zeezout|kaneel|nootmuskaat|komijn|kurkuma|kerrie|cayenne|chilivlokken|pepervlokken|laurier|kruidnagel|paprikapoeder|oregano|\btijm\b|rozemarijn gedroogd|\bsuiker\b|suiker$|basterdsuiker|kristalsuiker|poedersuiker|rietsuiker|\bbloem\b|tarwebloem|\bmeel\b|volkorenmeel|maizena|maïzena|zetmeel|bakpoeder|baksoda|\bgist\b|vanille|paneermeel|garam masala|ras el hanout|za'atar|sumak|korianderzaad|venkelzaad|mosterdzaad|komijnzaad|karwijzaad|anijszaad|cacao|gelatine|amandelmeel|kokosrasp/],
+  [WK, /kruiden|kruidenmix|seasoning|specerij|poeder|gedroogde? (oregano|tijm|basilicum|peterselie|rozemarijn|dille|bieslook|munt|koriander|salie|majoraan|chilipeper)|\bpeper\b|zwarte peper|witte peper|peperkorrels|\bzout\b|zeezout|kaneel|nootmuskaat|komijn|kurkuma|kerrie|cayenne|chilivlokken|pepervlokken|laurier|kruidnagel|paprikapoeder|oregano|\btijm\b|rozemarijn gedroogd|garam masala|ras el hanout|za'atar|sumak|korianderzaad|venkelzaad|mosterdzaad|komijnzaad|karwijzaad|anijszaad/],
   [WK, /sojasaus|ketjap|kokosmelk|kokosroom|sambal|currypasta|gochujang|miso|vissaus|oestersaus|hoisin|sriracha|teriyaki|sweet chili|tahin|kroepoek|rijstvel|nori|wasabi/],
-  [OL, /\bolie\b|olijfolie|zonnebloemolie|sesamolie|arachideolie|kokosolie|frituurolie|bakolie|azijn|balsamico|worcester|\bliquid smoke\b/],
+  [CO, /\bolie\b|olijfolie|zonnebloemolie|sesamolie|arachideolie|kokosolie|frituurolie|bakolie|azijn|balsamico|worcester|\bliquid smoke\b/],
   [CO, /saus\b|sausen?\b|ketchup|mayonaise|\bmayo\b|mosterd|pesto|tomatenpuree|passata|gepelde tomaten|tomatenblokjes|gezeefde tomaten|tomatenfrito|bouillon|\bfond\b|soep|\bin blik\b|uit blik|kikkererwten|linzen|kidneybonen|bruine bonen|witte bonen|zwarte bonen|borlottibonen|appelmoes|augurk|olijven|kappertjes|piccalilly|chutney|\bjus\b|zilveruitjes|tonijn in|ansjovis|mais in|maiskorrels|knakworst/],
-  [BR, /brood|broodje|bolletje|beschuit|cracker|knäckebröd|\btoast\b|croissant|pistolet|ciabatta|baguette|focaccia|krentenbol|havermout|muesli|granola|cornflakes|ontbijtkoek|pindakaas|hagelslag|\bjam\b|confiture|honing|stroop|rijstwafel|\bbeleg\b|smeerkaas|appelstroop|vlokken\b/],
-  [ZU, /\bmelk\b|melk$|karnemelk|yoghurt|kwark|skyr|\bvla\b|\bkaas\b|kaas$|geitenkaas|roomkaas|mozzarella|parmezaan|parmigiano|pecorino|feta|halloumi|ricotta|mascarpone|burrata|cheddar|gouda|brie|camembert|\broom\b|slagroom|kookroom|zure room|creme fraiche|crème fraîche|\bboter\b|roomboter|margarine|halvarine|\beieren\b|\bei\b|eidooier|eiwit\b|zuivel/],
-  [VV, /\bkip\b|^kip|kippen|kalkoen|\beend\b|eendenborst|rund|runder|biefstuk|ossenhaas|entrecote|rosbief|varken|gehakt|hamburger|\bham\b|hamlappen|spek|ontbijtspek|bacon|pancetta|chorizo|salami|worst|rookworst|braadworst|shoarma|gyros|schnitzel|\bsaté\b|speklap|karbonade|riblap|sukade|stoofvlees|\blam\b|lamsvlees|lamsrack|\bvlees\b|vlees$|\bvis\b|zalm|tonijn|kabeljauw|koolvis|pangasius|tilapia|makreel|haring|forel|garnalen|scampi|mosselen|inktvis|kibbeling|lekkerbek|tofu|tempeh|seitan|vegetarisch|\bvega\b|vegan|falafel|filet\b|filet$|drumstick|vleugel/],
-  [WK, /pasta|spaghetti|macaroni|penne|fusilli|farfalle|rigatoni|tagliatelle|linguine|lasagne|orzo|gnocchi|ravioli|tortellini|\brijst\b|rijst$|basmati|jasmijnrijst|risotto|noedels|\bmie\b|mienestjes|udon|ramen|\bbami\b|\bnasi\b|couscous|bulgur|quinoa|tortilla|\bwraps?\b|taco|nachos|tortillachips|pitabroodje|naanbrood|\bnaan\b/],
+  // Borrelhapjes en vleeswaren liggen bij de kaas
+  [KV, /hummus|h(o|u)mm?ous|tapenade|\btapas\b|vleeswaren|smeerkaas/],
+  [WK, /pitabroodje|naanbrood|\bnaan\b/],
+  [OB, /beschuit|cracker|knäckebröd|knackebrod|\btoast\b|havermout|muesli|granola|cornflakes|cruesli|ontbijtkoek|pindakaas|notenpasta|hagelslag|\bjam\b|confiture|honing|stroop\b|rijstwafel|\bbeleg\b|vlokken\b/],
+  [BR, /brood|bolletje|pistolet|ciabatta|baguette|\bcake\b|\btaart\b|\bgebak\b|donut/],
+  [KV, /\bkaas\b|kaas$|\bkaasplakken\b|mozzarella|parmezaan|parmigiano|pecorino|grana padano|gruyère|gruyere|\bfeta\b|halloumi|ricotta|mascarpone|burrata|cheddar|\bgouda\b|\bbrie\b|camembert/],
+  [ZU, /\bmelk\b|melk$|karnemelk|yoghurt|kwark|skyr|\bvla\b|\broom\b|slagroom|kookroom|zure room|creme fraiche|crème fraîche|\bboter\b|roomboter|margarine|halvarine|\beieren\b|\bei\b|eidooier|eiwit\b|zuivel/],
+  [KV, /\bham\b|parmaham|achterham|prosciutto|salami|chorizo|cervelaat|leverworst|boterhamworst|filet americain|\bpaté\b|\bpate\b/],
+  [VV, /\bkip\b|^kip|kippen|kalkoen|\beend\b|eendenborst|rund|runder|biefstuk|ossenhaas|entrecote|rosbief|varken|gehakt|hamburger|hamlappen|spek|ontbijtspek|bacon|pancetta|worst|rookworst|braadworst|shoarma|gyros|schnitzel|\bsaté\b|speklap|karbonade|riblap|sukade|stoofvlees|\blam\b|lamsvlees|lamsrack|\bvlees\b|vlees$|\bvis\b|zalm|tonijn|kabeljauw|koolvis|pangasius|tilapia|makreel|haring|forel|garnalen|scampi|mosselen|inktvis|kibbeling|lekkerbek|tofu|tempeh|seitan|vegetarisch|\bvega\b|vegan|falafel|filet\b|filet$|drumstick|vleugel/],
+  [WK, /pasta|spaghetti|macaroni|penne|fusilli|farfalle|rigatoni|tagliatelle|linguine|lasagne|orzo|gnocchi|ravioli|tortellini|\brijst\b|rijst$|basmati|jasmijnrijst|risotto|noedels|\bmie\b|mienestjes|udon|ramen|\bbami\b|\bnasi\b|couscous|bulgur|quinoa|tortilla|\bwraps?\b|taco/],
   // Noten, pinda's, pitten en zaden (specerijzaden zoals korianderzaad staan hierboven bij de kruiden)
   [NZ, /noten\b|noten$|\bnoot\b|walnoot|hazelnoot|paranoot|pecannoot|cashew|amandelen|\bamandel\b|pinda'?s?\b|pindas\b|pecan|pistache|macadamia|kemiri|pijnboompitten|pompoenpitten|zonnebloempitten|\bpitten\b|chiazaad|lijnzaad|sesamzaad|hennepzaad|maanzaad|\bzaden\b|zadenmix|studentenhaver/],
-  [DR, /(?<!citroen|limoen)sap\b|cognac|brandy|whiske?y|wodka|vodka|\brum\b|\bgin\b|likeur|\bsake\b|\bport\b|sherry|\bmartini\b|cider\b|cider$|prosecco|champagne|frisdrank|\bcola\b|limonade|siroop|\bwater\b|spa\b|\bbier\b|\bwijn\b|\bkoffie\b|\bthee\b|chips|zoutjes|snoep|koekjes?\b|\bkoek\b|drop\b|energiedrank|smoothie/],
+  [KT, /\bkoffie\b|koffie(bonen|pads|cups|capsules|filters)|oploskoffie|espresso|cappuccino|\bthee\b|thee$|theezakjes/],
+  [BW, /cognac|brandy|whiske?y|wodka|vodka|\brum\b|\bgin\b|likeur|\bsake\b|\bport\b|sherry|\bmartini\b|cider\b|prosecco|champagne|\bbier\b|bier$|\bwijn\b|wijn$/],
+  [FR, /(?<!citroen|limoen)sap\b|frisdrank|\bcola\b|limonade|siroop|\bwater\b|\bspa\b|energiedrank|smoothie/],
+  [SN, /nacho|zoutjes|snoep|koekjes?\b|\bkoek\b|\bdrop\b|chocola|popcorn/],
   [AGF, /aardappel|krieltjes|zoete aardappel|groente|\bfruit\b|appel|\bpeer\b|peren|banaan|bananen|citroen|limoen|sinaasappel|mandarijn|grapefruit|aardbei|framboos|frambozen|blauwe bes|bessen|\bdruif|druiven|kiwi|mango|ananas|meloen|watermeloen|perzik|nectarine|pruim|kers|\bvijg|granaatappel|avocado|tomaat|tomaten|cherrytomaat|komkommer|paprika|courgette|aubergine|pompoen|broccoli|bloemkool|\bkool\b|spitskool|witte kool|rode kool|savooiekool|boerenkool|zuurkool|spruit|andijvie|\bsla\b|ijsbergsla|rucola|veldsla|spinazie|snijbiet|wortel|\bpeen\b|winterpeen|pastinaak|knolselderij|selderij|bleekselderij|venkel|\bui\b|uien|sjalot|lente-?ui|bosui|knoflook|\bprei\b|champignon|paddenstoel|kastanjechampignon|shiitake|oesterzwam|sperziebonen|snijbonen|tuinbonen|doperwten|peultjes|sugarsnaps|\bmais\b|maiskolf|radijs|biet|bietjes|asperge|artisjok|gember|taugé|tauge|paksoi|chinese kool|rabarber/],
 ];
 
@@ -53,6 +55,14 @@ export function guessCategory(name) {
   return null;
 }
 
+/** Oude afdeling (van vóór v4.21) + naam → de nieuwe afdeling. null = geen oude afdeling. */
+export function fromLegacyCategory(category, name) {
+  const options = LEGACY_CATEGORIES[category];
+  if (!options) return null;
+  const n = String(name || '').trim().toLowerCase();
+  return [BUILTIN_INGREDIENT_CATEGORY.get(n), guessCategory(n)].find((c) => options.includes(c)) || options[0];
+}
+
 /** Een afdeling die niet in de lijst staat (bv. ‘groente’ of ‘vlees’) naar de juiste afdeling. */
 export function canonicalCategory(value) {
   const v = String(value || '').trim();
@@ -60,7 +70,10 @@ export function canonicalCategory(value) {
   const exact = CATEGORIES.find((c) => c.toLowerCase() === v.toLowerCase());
   if (exact) return exact;
   const n = normalize(v);
-  const loose = CATEGORIES.find((c) => normalize(c).split(/ |,|&/).filter((w) => w.length >= 4).some((w) => n.includes(w) || w.includes(n)));
+  const words = (c) => normalize(c).split(' ').filter((w) => w.length >= 4);
+  // Eerst een heel woord (‘vleeswaren’), dan pas een deel ervan (‘vlees’ in ‘rundvlees’)
+  const loose = CATEGORIES.find((c) => words(c).some((w) => n.split(' ').includes(w)))
+    || CATEGORIES.find((c) => words(c).some((w) => n.includes(w) || w.includes(n)));
   return loose || guessCategory(v) || null;
 }
 
@@ -221,10 +234,30 @@ export function moveNutsToOwnCategory() {
   const upd = db.prepare('UPDATE ingredients SET category = ? WHERE id = ?');
   let moved = 0;
   for (const ing of db.prepare('SELECT id, name, category FROM ingredients').all()) {
-    if (![DR, KR, 'Overig'].includes(ing.category) || guessCategory(ing.name) !== NZ) continue;
+    if (!['Dranken & overig', 'Kruiden, specerijen & bakken', 'Overig'].includes(ing.category) || guessCategory(ing.name) !== NZ) continue;
     upd.run(NZ, ing.id);
     moved++;
   }
   setSetting('category_nuts_v414', '1');
+  return moved;
+}
+
+/**
+ * v4.21: afdelingen in de volgorde van de Jumbo. Zet ingrediënten uit de oude afdelingen over, ook na het
+ * terugzetten van een oude back-up. Zijn er geen oude afdelingen meer, dan verandert er niets: wat je daarna
+ * zelf indeelt, blijft staan. Vleeswaren stonden bij het vlees en verhuizen in dezelfde beurt mee.
+ */
+export function moveToJumboCategories(db = getDb()) {
+  const all = db.prepare('SELECT id, name, category FROM ingredients').all();
+  if (!all.some((i) => LEGACY_CATEGORIES[i.category])) return 0;
+  const upd = db.prepare('UPDATE ingredients SET category = ? WHERE id = ?');
+  let moved = 0;
+  for (const ing of all) {
+    let to = fromLegacyCategory(ing.category, ing.name);
+    if (!to && ing.category === VV && !BUILTIN_INGREDIENT_CATEGORY.has(ing.name.toLowerCase()) && guessCategory(ing.name) === KV) to = KV;
+    if (!to) continue;
+    upd.run(to, ing.id);
+    moved++;
+  }
   return moved;
 }

@@ -39,7 +39,7 @@ test('barcode scannen: Open Food Facts en koppeling aan bestaand ingrediënt', a
   const { lookupBarcode, applyBarcode } = await import('../server/scan.js');
   const info = await lookupBarcode('8710400000001');
   assert.equal(info.product.nutrition.kcal, 47);
-  assert.equal(info.product.category, 'Zuivel, eieren & kaas');
+  assert.equal(info.product.category, 'Zuivel, boter & eieren');
   assert.equal(info.match.name, 'halfvolle melk');
   assert.equal(info.jumbo, undefined);
   const ing = applyBarcode({ ean: info.ean, product: info.product, ingredient_id: info.match.id });
@@ -57,7 +57,7 @@ test('barcode scannen: nieuw ingrediënt met juiste afdeling', async () => {
   const info = await lookupBarcode('8712345678906');
   const ing = applyBarcode({ ean: info.ean, product: info.product, name: info.suggested_name });
   assert.equal(ing.name, 'kikkererwten hummus');
-  assert.equal(ing.category, 'Brood, ontbijt & beleg');
+  assert.equal(ing.category, 'Ontbijt, beleg & bakproducten');
   assert.equal(ing.package_grams, 200);
   assert.match(ing.nutrition_source, /Open Food Facts/);
 });

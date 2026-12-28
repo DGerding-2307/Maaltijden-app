@@ -57,6 +57,11 @@ geeft hij een tip, maar boos wordt hij nooit. Geef hem zelf een naam: Bolletje, 
 - **Nederlands.** Nederlandse recepten, Nederlandse supermarktprijzen en voedingswaarden uit NEVO en Open Food Facts.
 - **Voor het hele huishouden.** Samen plannen en boodschappen doen, en ieder een eigen dagboek en maatje.
 
+## Nieuw in versie 4.21.0
+
+- 🛒 **Boodschappenlijst in winkelvolgorde.** De afdelingen stonden op alfabet; nu staan ze in de volgorde waarin je door een doorsnee Jumbo loopt: groente en fruit, vlees, kaas en vleeswaren, brood, ontbijt en beleg, koffie en thee, pasta en kruiden, conserven en sauzen, koek en chips, noten, dranken, en als laatste zuivel en diepvries. Jumbo heeft geen vaste landelijke plattegrond, dus in jouw winkel kan de volgorde iets anders zijn.
+- 🗂️ **Afdelingen zoals bij Jumbo.** Kaas en vleeswaren staan apart van de zuivel, brood apart van ontbijt en beleg, en koffie en thee, frisdrank, bier en wijn, en koek en chips hebben een eigen afdeling. Kruiden staan bij pasta en wereldkeuken, olie en azijn bij de sauzen. Je bestaande ingrediënten verhuizen bij de update automatisch; kloppen er een paar niet, kijk dan bij **Ingrediënten → Controleren**.
+
 ## Nieuw in versie 4.20.0
 
 - 🍽️ **Gegeten is ook gekookt.** In de planner is er nog maar één knop: **gegeten?**. Die zet de maaltijd in je dagboek én haalt de ingrediënten van de voorraad af (bij restjes: de porties). Dat geldt ook voor ‘Gegeten’ op Vandaag, in het dagboek en met de keukenknop. Eten jullie samen, dan gaat het maar één keer van de voorraad af.

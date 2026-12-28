@@ -297,11 +297,12 @@ export function clearPlanLink() {
   try { sessionStorage.removeItem(PLAN_LINK_KEY); } catch { /* geen opslag */ }
 }
 
-/** Emoji per winkelcategorie (boodschappen, voorraad). */
+/** Emoji per afdeling, in winkelvolgorde (zelfde lijst als server/categories.js). */
 export const CAT_EMOJI = {
-  'Aardappelen, groente & fruit': '🥦', 'Vlees, vis & vega': '🍗', 'Zuivel, eieren & kaas': '🧀', 'Brood, ontbijt & beleg': '🍞',
-  'Pasta, rijst & wereldkeuken': '🍚', 'Conserven, soepen & sauzen': '🥫', 'Kruiden, specerijen & bakken': '🧂', 'Olie, azijn & smaakmakers': '🫒',
-  Diepvries: '🧊', 'Noten & zaden': '🥜', 'Dranken & overig': '🧃', Overig: '🛒',
+  'Aardappelen, groente & fruit': '🥦', 'Vlees, vis & vega': '🍗', 'Kaas, vleeswaren & tapas': '🧀', 'Brood & gebak': '🍞',
+  'Ontbijt, beleg & bakproducten': '🥣', 'Koffie & thee': '☕', 'Pasta, rijst, kruiden & wereldkeuken': '🍚',
+  'Conserven, soepen, sauzen & olie': '🥫', 'Koek, snoep & chips': '🍪', 'Noten & zaden': '🥜', 'Frisdrank & sappen': '🧃',
+  'Bier & wijn': '🍷', 'Zuivel, boter & eieren': '🥛', Diepvries: '🧊', Overig: '🛒',
 };
 
 /** Onthoudt (per apparaat) een set namen, bv. welke categorieën uitgeklapt staan. */

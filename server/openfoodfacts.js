@@ -5,6 +5,7 @@
 //   en bewaren resultaten in een cache-tabel, zodat dezelfde vraag niet opnieuw naar OFF gaat;
 // - geen "zoeken tijdens typen".
 import { getDb } from './db.js';
+import { AGF, VV, KV, BR, OB, KT, WK, CO, SN, NZ, FR, BW, ZU, DV } from './categories.js';
 
 const BASE = process.env.OFF_BASE || 'https://world.openfoodfacts.org';
 const USER_AGENT = process.env.OFF_USER_AGENT || 'Maaltijden-app/2.0 (zelfgehoste maaltijdplanner)';
@@ -113,19 +114,26 @@ export function normalizeOffProduct(p) {
 
 // OFF-categorieën → afdelingen in de app (eerste treffer wint; specifiek vóór algemeen)
 const CATEGORY_RULES = [
-  [/frozen/, 'Diepvries'],
-  [/coconut-milks/, 'Pasta, rijst & wereldkeuken'],
-  [/fresh-herbs|fresh-vegetables|fresh-fruits/, 'Aardappelen, groente & fruit'],
-  [/cheeses|dairies|milks|yogurts|eggs|butters|creams/, 'Zuivel, eieren & kaas'],
-  [/meats|poultries|sausages|fishes|seafood|meat-analogues|tofu/, 'Vlees, vis & vega'],
-  [/breads|breakfast|cereals|spreads|peanut-butters/, 'Brood, ontbijt & beleg'],
-  [/pastas|rices|noodles|asian|mexican|soy-sauces|coconut-milks/, 'Pasta, rijst & wereldkeuken'],
-  [/canned|soups|sauces|tomato-pastes|condiments|mayonnaises|mustards|legumes/, 'Conserven, soepen & sauzen'],
-  [/spices|herbs|flours|sugars|salts|baking/, 'Kruiden, specerijen & bakken'],
-  [/oils|vinegars/, 'Olie, azijn & smaakmakers'],
-  [/fruits|vegetables|potatoes|fresh-herbs/, 'Aardappelen, groente & fruit'],
-  [/nuts|peanuts|sunflower-seeds|pumpkin-seeds|chia-seeds|flax-seeds|sesame-seeds|linseeds/, 'Noten & zaden'],
-  [/beverages|snacks|sweets|chocolates/, 'Dranken & overig'],
+  [/frozen/, DV],
+  [/coconut-milks/, WK],
+  [/fresh-herbs|fresh-vegetables|fresh-fruits/, AGF],
+  [/cheeses|hams|salamis|cured-sausages|cold-cuts|prepared-meats|hummus|tapenades/, KV],
+  [/plant-based-spreads|peanut-butters|nut-butters|sweet-spreads|jams|honeys|chocolate-spreads|breakfast-cereals|mueslis|crackers|crispbreads|rusks/, OB],
+  [/dairies|milks|yogurts|eggs|butters|creams|margarines/, ZU],
+  [/meats|poultries|sausages|fishes|seafood|meat-analogues|tofu/, VV],
+  [/flours|sugars|baking|cocoa-powders|yeasts/, OB],
+  [/breads|pastries|cakes|viennoiseries/, BR],
+  [/breakfast|cereals|spreads/, OB],
+  [/pastas|rices|noodles|asian|mexican|soy-sauces/, WK],
+  [/canned|soups|sauces|tomato-pastes|condiments|mayonnaises|mustards|legumes/, CO],
+  [/spices|herbs|salts/, WK],
+  [/oils|vinegars/, CO],
+  [/coffees|teas(?!e)/, KT],
+  [/alcoholic|beers|wines|spirits|liqueurs/, BW],
+  [/juices|sodas|waters|beverages|syrups/, FR],
+  [/snacks|sweets|chocolates|biscuits|crisps|candies/, SN],
+  [/fruits|vegetables|potatoes/, AGF],
+  [/nuts|peanuts|sunflower-seeds|pumpkin-seeds|chia-seeds|flax-seeds|sesame-seeds|linseeds/, NZ],
 ];
 
 // Verzamelcategorieën die niets over de afdeling zeggen (‘en:cereals-and-potatoes’ staat bij pasta, rijst én aardappelen)
@@ -133,11 +141,11 @@ const GENERIC_TAG = /plant-based|cereals-and-potatoes|cereals-and-their-products
 
 /**
  * OFF zet de categorieën van algemeen naar specifiek. Kijk daarom eerst naar de specifiekste categorie:
- * zo wordt pasta (‘…, en:cereals-and-potatoes, en:pastas’) geen ‘Brood, ontbijt & beleg’.
+ * zo wordt pasta (‘…, en:cereals-and-potatoes, en:pastas’) geen ‘Ontbijt, beleg & bakproducten’.
  */
 export function categoryFromOff(tags = []) {
   const list = (tags || []).filter((t) => !GENERIC_TAG.test(t));
-  if (list.some((t) => /frozen/.test(t))) return 'Diepvries';
+  if (list.some((t) => /frozen/.test(t))) return DV;
   for (let i = list.length - 1; i >= 0; i--) {
     for (const [re, cat] of CATEGORY_RULES) if (re.test(list[i])) return cat;
   }

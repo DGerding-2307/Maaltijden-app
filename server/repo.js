@@ -1,8 +1,9 @@
 // Data-toegang: recepten, ingrediënten, planning en boodschappen.
 import { getDb, tx, getSetting, setSetting } from './db.js';
 import { computeRecipe, buildShoppingList, NUTRIENTS, effectiveAmount, gramsFor, pricePerGram, packageOptions, plannedPortion } from './calc.js';
-import { addDays, CATEGORIES } from './seed.js';
-import { guessCategory, canonicalCategory } from './ingredient-check.js';
+import { addDays } from './seed.js';
+import { CATEGORIES, byStoreOrder } from './categories.js';
+import { guessCategory, canonicalCategory, fromLegacyCategory, moveToJumboCategories } from './ingredient-check.js';
 
 const ING_FIELDS = [
   'name', 'aliases', 'category', ...NUTRIENTS, 'unit_weight_g', 'density', 'pantry',
@@ -171,7 +172,7 @@ export function saveIngredient(data, id = null) {
   }
   // Afdeling: alleen de vaste afdelingen; een nieuw ingrediënt zonder afdeling krijgt er één op basis van de naam
   if (data.category !== undefined && data.category !== '' && !CATEGORIES.includes(data.category)) {
-    data = { ...data, category: canonicalCategory(data.category) || guessCategory(data.name) || 'Overig' };
+    data = { ...data, category: fromLegacyCategory(data.category, data.name) || canonicalCategory(data.category) || guessCategory(data.name) || 'Overig' };
   }
   if (!id && (!data.category || data.category === 'Overig')) {
     const guess = guessCategory(data.name);
@@ -995,7 +996,7 @@ export function getRunningList(today = localToday()) {
   // Zelfde artikel zowel gekocht als in huis: één keer tonen
   const seen = new Set();
   const unique = items.filter((i) => (seen.has(i.key) ? false : seen.add(i.key)));
-  unique.sort((a, b) => a.category.localeCompare(b.category, 'nl') || a.name.localeCompare(b.name, 'nl'));
+  unique.sort(byStoreOrder);
   // Wanneer gebruik je het? De datums van de maaltijden waarvoor het op de lijst staat
   const dateOf = new Map(db.prepare('SELECT id, date FROM meal_plan WHERE date BETWEEN ? AND ?').all(win.start, win.end).map((r) => [r.id, r.date]));
   for (const i of unique) i.dates = [...new Set(i.entry_ids.map((id) => dateOf.get(id)).filter(Boolean))].sort();
@@ -1119,6 +1120,7 @@ export function importAll(data) {
       }
       counts[t] = rows.length;
     }
+    moveToJumboCategories(db); // back-up van vóór v4.21
     for (const sec of secrets) db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(sec.key, sec.value);
     return counts;
   });
