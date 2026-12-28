@@ -99,11 +99,9 @@ export async function render(root, params) {
           : e.recipe_id && !e.has_meat && !rest && meatOffered(e.meal) ? '<button class="plan-extras add" data-meat title="Vlees of vis bij dit gerecht kiezen">🥩 + Vlees of vis</button>' : ''}
         ${e.note && !rest ? `<span class="muted small">${esc(e.note)}</span>` : ''}
         ${e.recipe_id && e.date <= todayISO() ? `<button class="eat-toggle ${e.eaten ? 'on' : ''}" data-eat aria-pressed="${!!e.eaten}"
-          title="${e.eaten ? `Staat in het dagboek van ${esc(person.name)}` : `Als gegeten in het dagboek van ${esc(person.name)} zetten`}">${e.eaten ? '✓ gegeten' : 'gegeten?'}</button>` : ''}
-        ${e.recipe_id && !e.leftover_of && !e.stock_meal_id && e.date <= todayISO() ? `<button class="eat-toggle ${e.cooked_id ? 'on' : ''}" data-cook aria-pressed="${!!e.cooked_id}"
-          title="${e.cooked_id ? 'Afgeboekt van de voorraad – klik om ongedaan te maken' : 'Gekookt: ingrediënten van de voorraad afhalen (en restjes erin zetten)'}">${e.cooked_id ? '✓ gekookt' : '🍳 gekookt?'}</button>` : ''}
-        ${(e.leftover_of || e.stock_meal_id) && e.date <= todayISO() ? `<button class="eat-toggle ${e.cooked_id ? 'on' : ''}" data-cook aria-pressed="${!!e.cooked_id}"
-          title="${e.cooked_id ? 'Porties van de voorraad afgehaald – klik om ongedaan te maken' : 'Opgegeten: porties van de voorraad afhalen'}">${e.cooked_id ? '✓ uit voorraad' : '🥡 opgegeten?'}</button>` : ''}
+          title="${e.eaten ? `Staat in het dagboek van ${esc(person.name)} – klik om ongedaan te maken` : `Gegeten: in het dagboek van ${esc(person.name)}${e.cooked_id ? '' : ' en van de voorraad af'}`}">${e.eaten ? '✓ gegeten' : e.cooked_id ? '🍳 gekookt · gegeten?' : '🍽️ gegeten?'}</button>` : ''}
+        ${!e.recipe_id && e.stock_meal_id && e.date <= todayISO() ? `<button class="eat-toggle ${e.cooked_id ? 'on' : ''}" data-cook aria-pressed="${!!e.cooked_id}"
+          title="${e.cooked_id ? 'Porties van de voorraad afgehaald – klik om ongedaan te maken' : 'Opgegeten: porties van de voorraad afhalen'}">${e.cooked_id ? '✓ gegeten' : '🍽️ gegeten?'}</button>` : ''}
       </div>
     </article>`;
   }
@@ -286,7 +284,11 @@ export async function render(root, params) {
           for (const x of day.meals.flatMap((m) => m.entries).filter((x) => x.plan_entry_id === entry.id)) await api.del(`/diary/${x.id}`);
         } else {
           await api.post('/diary/from-plan', { person_id: person.id, date: entry.date, plan_entry_id: entry.id });
-          toast(`In het dagboek van ${person.name} gezet (1 portie)`, 'success');
+          await load();
+          const now = plan.days.flatMap((d) => d.entries).find((x) => x.id === entry.id);
+          const booked = !entry.cooked_id && now?.cooked_id;
+          toast(`In het dagboek van ${person.name} gezet (1 portie)${booked ? ' en van de voorraad afgehaald' : ''}`, 'success');
+          return;
         }
         return load();
       }
@@ -333,6 +335,7 @@ export async function render(root, params) {
       ${entry.extras?.length || meatOffered(entry.meal) ? `<div class="row wrap">
         <button type="button" class="btn" data-menu-meat>🥩 ${entry.extras?.length ? 'Vlees, vis of extra’s wijzigen' : 'Vlees of vis erbij'}</button>
       </div>` : ''}
+      ${entry.recipe_id && entry.cooked_id ? '<div class="row wrap"><button type="button" class="btn" data-menu-uncook>↩️ Terug in de voorraad zetten</button></div>' : ''}
       <form class="form" data-move>
         <h3>Verplaatsen of aanpassen</h3>
         <div class="grid-2">
@@ -348,7 +351,7 @@ export async function render(root, params) {
       ${entry.recipe_id && !entry.leftover_of ? `<hr>
       <form class="form" data-leftovers>
         <h3>♻️ Restjes inplannen</h3>
-        <p class="muted small">Kook je meer dan je opeet? Plan de restjes in: ze tellen mee voor de voedingswaarden, maar niet voor de boodschappen. Vink je de maaltijd af als <b>gekookt</b>, dan gaan de restjes vanzelf de voorraad in.</p>
+        <p class="muted small">Kook je meer dan je opeet? Plan de restjes in: ze tellen mee voor de voedingswaarden, maar niet voor de boodschappen. Vink je de maaltijd af als <b>gegeten</b>, dan gaan de restjes vanzelf de voorraad in.</p>
         <div class="grid-2">
           <label>Dag <input type="date" class="input" name="date" value="${nextDay}"></label>
           <label>Moment <select class="input" name="meal">${meals.map((x) => `<option ${x === 'lunch' ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
@@ -357,6 +360,7 @@ export async function render(root, params) {
         </div>
         <div class="row end"><button class="btn">Restjes inplannen</button></div>
       </form>` : ''}`);
+    $('[data-menu-uncook]', md.el)?.addEventListener('click', async () => { if (await undoCooked(entry.cooked_id)) { md.close(); load(); } });
     $('[data-menu-meat]', md.el)?.addEventListener('click', () => { md.close(); meatDialog(entry, load); });
     const lf = $('[data-leftovers]', md.el);
     if (lf) {

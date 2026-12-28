@@ -343,6 +343,8 @@ const MIGRATIONS = [
   ['recipe_ingredients', 'sub_recipe_id', 'INTEGER REFERENCES recipes(id) ON DELETE SET NULL'],
   // v4.19: afgevinkte eigen boodschappen verdwijnen de dag erna van de doorlopende lijst
   ['shopping_extras', 'checked_at', 'TEXT'],
+  // v4.20: vanzelf afgeboekt door 'gegeten' (1) of zelf op 'gekookt' gedrukt (0)
+  ['stock_cooks', 'auto', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
 function migrate(db) {
