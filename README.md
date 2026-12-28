@@ -57,6 +57,12 @@ geeft hij een tip, maar boos wordt hij nooit. Geef hem zelf een naam: Bolletje, 
 - **Nederlands.** Nederlandse recepten, Nederlandse supermarktprijzen en voedingswaarden uit NEVO en Open Food Facts.
 - **Voor het hele huishouden.** Samen plannen en boodschappen doen, en ieder een eigen dagboek en maatje.
 
+## Nieuw in versie 4.20.0
+
+- 🍽️ **Gegeten is ook gekookt.** In de planner is er nog maar één knop: **gegeten?**. Die zet de maaltijd in je dagboek én haalt de ingrediënten van de voorraad af (bij restjes: de porties). Dat geldt ook voor ‘Gegeten’ op Vandaag, in het dagboek en met de keukenknop. Eten jullie samen, dan gaat het maar één keer van de voorraad af.
+- ↩️ **Terugdraaien.** Haal je ‘gegeten’ weer weg, dan komen de ingrediënten terug in de voorraad. Alleen het afboeken terugdraaien kan via **⋯** bij de maaltijd.
+- 👩‍🍳 **Kookmodus.** ‘Gekookt’ in de kookmodus telt voor de maaltijd die vandaag gepland staat, zodat ‘gegeten’ daarna niet nog een keer afboekt.
+
 ## Nieuw in versie 4.19.0
 
 - 🛒 **Boodschappenlijst niet meer per week.** Eén doorlopende lijst vanaf vandaag. Je kiest zelf wat erop staat: **alles wat gepland staat**, of alleen **tot je vaste boodschappendag** (bijvoorbeeld zaterdag).

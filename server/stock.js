@@ -152,16 +152,22 @@ export function consumeIngredient(ingredientId, grams = null) {
 }
 
 /** 'Gekookt': de ingrediënten van een recept (voor het aantal personen) afboeken. */
-export function cookRecipe({ recipe_id, servings = null, plan_entry_id = null, leftover_portions = null }) {
+export function cookRecipe({ recipe_id, servings = null, plan_entry_id = null, leftover_portions = null, auto = false }) {
   let recipeId = Number(recipe_id) || null;
   let persons = Number(servings) || null;
   if (plan_entry_id) {
     const entry = repo.getPlanEntry(Number(plan_entry_id));
     if (!entry) throw err('Maaltijd niet gevonden', 404);
     // Restjes of een maaltijd uit de voorraad: dan gaan er porties af, geen ingrediënten
-    if (entry.leftover_of || entry.stock_meal_id) return eatPlanned(entry);
+    if (entry.leftover_of || entry.stock_meal_id) return eatPlanned(entry, auto);
     recipeId = recipeId || entry.recipe_id;
     persons = persons || entry.servings;
+  } else if (recipeId) {
+    // Vanuit de kookmodus: koppel aan de maaltijd van vandaag, zodat 'gegeten' niet nog een keer afboekt
+    const planned = getDb().prepare(`SELECT p.id, EXISTS (SELECT 1 FROM stock_cooks c WHERE c.plan_entry_id = p.id) AS cooked FROM meal_plan p
+      WHERE p.date = ? AND p.recipe_id = ? AND p.leftover_of IS NULL AND p.stock_meal_id IS NULL ORDER BY cooked, p.id`).all(repo.localToday(), recipeId);
+    if (planned.length && planned[0].cooked) throw err('Dit gerecht van vandaag is al van de voorraad afgehaald', 409);
+    plan_entry_id = planned[0]?.id || null;
   }
   const recipe = recipeId ? repo.getRecipe(recipeId, persons) : null;
   if (!recipe) throw err('Recept niet gevonden', 404);
@@ -184,8 +190,8 @@ export function cookRecipe({ recipe_id, servings = null, plan_entry_id = null, l
       moves.push({ kind: 'meal_added', id: meal.id });
       leftovers = meal;
     }
-    const { lastInsertRowid } = db.prepare('INSERT INTO stock_cooks (recipe_id, plan_entry_id, servings, moves) VALUES (?, ?, ?, ?)')
-      .run(recipe.id, plan_entry_id ? Number(plan_entry_id) : null, recipe.persons, JSON.stringify(moves));
+    const { lastInsertRowid } = db.prepare('INSERT INTO stock_cooks (recipe_id, plan_entry_id, servings, moves, auto) VALUES (?, ?, ?, ?, ?)')
+      .run(recipe.id, plan_entry_id ? Number(plan_entry_id) : null, recipe.persons, JSON.stringify(moves), auto ? 1 : 0);
     return { id: Number(lastInsertRowid), recipe_id: recipe.id, title: recipe.title, servings: recipe.persons, lines, leftovers };
   });
 }
@@ -198,6 +204,26 @@ export function undoCook(id) {
     db.prepare('DELETE FROM stock_cooks WHERE id = ?').run(row.id);
     return { ok: true };
   });
+}
+
+/** Gegeten is ook gekookt: boek de geplande maaltijd één keer af, ook als meer mensen hem eten. */
+export function cookEaten(planEntryId) {
+  const id = Number(planEntryId);
+  if (!id || cookedPlanEntries([id]).size) return;
+  try {
+    cookRecipe({ plan_entry_id: id, auto: true });
+  } catch (e) {
+    // Niets om af te boeken (geen recept, restjes niet in de voorraad): het dagboek gaat gewoon door
+    if (!e.status) throw e;
+  }
+}
+
+/** Niemand heeft de maaltijd nog als gegeten staan: draai het automatische afboeken terug. */
+export function uncookEaten(planEntryId) {
+  const id = Number(planEntryId);
+  const db = getDb();
+  if (!id || db.prepare('SELECT 1 FROM food_log WHERE plan_entry_id = ?').get(id)) return;
+  for (const c of db.prepare('SELECT id FROM stock_cooks WHERE plan_entry_id = ? AND auto = 1').all(id)) undoCook(c.id);
 }
 
 /** Is deze maaltijd al als gekookt afgeboekt? */
@@ -361,7 +387,7 @@ export function eatMeal(id, portions = 1) {
  * Restjes of een maaltijd uit de voorraad als 'opgegeten' afboeken: eerst de gekoppelde maaltijd,
  * dan de restjes van de oorspronkelijke maaltijd, dan andere porties van hetzelfde recept (oudste eerst).
  */
-function eatPlanned(entry) {
+function eatPlanned(entry, auto = false) {
   return tx((db) => {
     const seen = new Set();
     const meals = [];
@@ -372,8 +398,8 @@ function eatPlanned(entry) {
     if (entry.recipe_id) push(db.prepare(`SELECT * FROM stock_meals WHERE recipe_id = ? ${ORDER}`).all(entry.recipe_id));
     if (!meals.length) throw err('Deze maaltijd staat niet (meer) in de voorraad', 404);
     const res = takePortions(db, meals, entry.servings || 1);
-    const { lastInsertRowid } = db.prepare('INSERT INTO stock_cooks (recipe_id, plan_entry_id, servings, moves) VALUES (?, ?, ?, ?)')
-      .run(entry.recipe_id || null, entry.id, entry.servings, JSON.stringify(res.moves));
+    const { lastInsertRowid } = db.prepare('INSERT INTO stock_cooks (recipe_id, plan_entry_id, servings, moves, auto) VALUES (?, ?, ?, ?, ?)')
+      .run(entry.recipe_id || null, entry.id, entry.servings, JSON.stringify(res.moves), auto ? 1 : 0);
     return { id: Number(lastInsertRowid), recipe_id: entry.recipe_id || null, title: meals[0].title, servings: entry.servings, lines: [], meal_used: res.used, meal_short: res.short };
   });
 }
