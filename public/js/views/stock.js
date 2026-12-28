@@ -163,7 +163,7 @@ export function addMealDialog() {
     let done = false;
     let chosen = null;
     const md = modal(`<div class="sheet"><h2>🍲 Maaltijd in voorraad</h2>
-      <p class="muted small">Restjes van een maaltijd die je als <b>gekookt</b> afvinkt, komen er vanzelf in. Dit is voor zelf ingevroren porties en wat al in huis is.</p>
+      <p class="muted small">Restjes van een maaltijd die je als <b>gegeten</b> afvinkt, komen er vanzelf in. Dit is voor zelf ingevroren porties en wat al in huis is.</p>
       <form class="form" data-f>
         <label>Recept of naam <input class="input" name="q" autocomplete="off" placeholder="zoek een recept of typ een naam…" required></label>
         <div data-hits class="stock-hits"></div>
@@ -220,7 +220,7 @@ async function mealDialog(meal) {
           <label>Moment <select class="input" name="meal">${m.meals.map((x) => `<option ${x === 'diner' ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
           <label>Porties <input class="input" type="number" min="1" name="servings" value="${Math.max(1, Math.min(2, Math.floor(meal.portions_left)))}"></label>
         </div>
-        <p class="muted small">Komt niet op de boodschappenlijst. Tik in de planner op <b>opgegeten?</b>, dan gaan de porties van de voorraad af.</p>
+        <p class="muted small">Komt niet op de boodschappenlijst. Tik in de planner op <b>gegeten?</b>, dan gaan de porties van de voorraad af.</p>
         <button class="btn btn-primary">Inplannen</button>
       </form>
       <hr>

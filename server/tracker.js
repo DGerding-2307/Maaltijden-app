@@ -5,6 +5,7 @@ import { getDb, tx } from './db.js';
 import { NUTRIENTS, plannedPortion, flattenLines } from './calc.js';
 import { addDays } from './seed.js';
 import * as repo from './repo.js';
+import { cookEaten, uncookEaten } from './stock.js';
 import { healthScore, levelFor, vegGramsOf, itemsNutrition } from './buddy.js';
 
 export const MEALS = ['ontbijt', 'lunch', 'diner', 'tussendoor'];
@@ -226,7 +227,14 @@ export function previewItems({ items, meal, person_id }) {
   return { nutrition: Object.fromEntries(NUTRIENTS.map((k) => [k, round(n[k], k === 'kcal' ? 0 : 1)])), score, ...levelFor(score) };
 }
 
+/** Iets in het dagboek zetten; hoort het bij de planning, dan gaat het ook van de voorraad af. */
 export function addLogEntry(data) {
+  const id = insertLogEntry(data);
+  cookEaten(data.plan_entry_id);
+  return id;
+}
+
+function insertLogEntry(data) {
   const type = ['recipe', 'ingredient', 'free'].includes(data.type) ? data.type : 'free';
   const meal = MEALS.includes(data.meal) ? data.meal : 'tussendoor';
   let items = Array.isArray(data.items) && data.items.length ? cleanItems(data.items) : null;
@@ -315,7 +323,10 @@ export function updateLogEntry(id, data) {
 }
 
 export function deleteLogEntry(id) {
-  getDb().prepare('DELETE FROM food_log WHERE id = ?').run(id);
+  const db = getDb();
+  const e = db.prepare('SELECT plan_entry_id FROM food_log WHERE id = ?').get(id);
+  db.prepare('DELETE FROM food_log WHERE id = ?').run(id);
+  uncookEaten(e?.plan_entry_id);
 }
 
 function totalsOf(rows) {
@@ -366,24 +377,26 @@ export const mealForPlan = (meal) => (MEALS.includes(meal) ? meal : 'tussendoor'
 /** Wat er voor vandaag gepland stond als gegeten registreren (1 portie per maaltijd). */
 export function logPlannedDay(personId, date, onlyId = null) {
   const day = getDay(personId, date);
-  let added = 0;
+  const eaten = [];
   tx(() => {
     for (const p of day.planned) {
       if (p.logged || (onlyId && p.id !== Number(onlyId))) continue;
-      if (p.recipe_id) addLogEntry({ person_id: personId, date, meal: mealForPlan(p.meal), type: 'recipe', recipe_id: p.recipe_id, servings: p.portion, plan_entry_id: p.id });
+      if (p.recipe_id) insertLogEntry({ person_id: personId, date, meal: mealForPlan(p.meal), type: 'recipe', recipe_id: p.recipe_id, servings: p.portion, plan_entry_id: p.id });
       // Vlees, vis of losse ingrediënten die bij deze maaltijd gekozen is (1 portie)
       for (const x of repo.extrasFor(p.id)) {
         if (x.recipe_id) {
-          addLogEntry({ person_id: personId, date, meal: mealForPlan(p.meal), type: 'recipe', recipe_id: x.recipe_id, servings: (Number(x.quantity) || 1) * p.portion, plan_entry_id: p.id });
+          insertLogEntry({ person_id: personId, date, meal: mealForPlan(p.meal), type: 'recipe', recipe_id: x.recipe_id, servings: (Number(x.quantity) || 1) * p.portion, plan_entry_id: p.id });
           continue;
         }
         if (!x.ingredient_id || !x.grams_per_person) continue;
-        addLogEntry({ person_id: personId, date, meal: mealForPlan(p.meal), type: 'ingredient', ingredient_id: x.ingredient_id, grams: x.grams_per_person * p.portion, plan_entry_id: p.id });
+        insertLogEntry({ person_id: personId, date, meal: mealForPlan(p.meal), type: 'ingredient', ingredient_id: x.ingredient_id, grams: x.grams_per_person * p.portion, plan_entry_id: p.id });
       }
-      added++;
+      eaten.push(p.id);
     }
   });
-  return added;
+  // Na de transactie: afboeken heeft een eigen transactie
+  eaten.forEach(cookEaten);
+  return eaten.length;
 }
 
 /** Recent gebruikt: de laatste verschillende regels, om met één tik opnieuw toe te voegen. */
