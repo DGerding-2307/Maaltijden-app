@@ -270,8 +270,7 @@ const OPEN_KEY = 'stockOpenCats';
 const openCats = () => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]')); } catch { return new Set(); } };
 const saveOpen = (set) => { try { localStorage.setItem(OPEN_KEY, JSON.stringify([...set])); } catch { /* opslag niet beschikbaar */ } };
 const MEALS_CAT = 'Maaltijden & restjes';
-const CAT_ORDER = Object.keys(CAT_EMOJI);
-const catRank = (c) => { const i = CAT_ORDER.indexOf(c); return i < 0 ? CAT_ORDER.length - 1 : i; };
+const catRank = (c) => { const order = Object.keys(CAT_EMOJI); const i = order.indexOf(c); return i < 0 ? order.length : i; };
 const warnOf = (list) => (list.some((x) => x.expired) ? 'expired' : list.some((x) => x.expiring) ? 'expiring' : '');
 
 function catHtml(name, emoji, count, warn, inner, open) {
@@ -316,7 +315,7 @@ export async function render(root) {
   $('[data-add-meal]', root).addEventListener('click', () => addMealDialog().then(after));
 
   async function load() {
-    const data = await api.get('/stock');
+    const [data] = await Promise.all([api.get('/stock'), meta(true)]);
     const meals = data.meals || [];
     if (!data.ingredients.length && !meals.length) {
       body.innerHTML = `<div class="card empty"><p><strong>Nog niets in de voorraad.</strong></p>

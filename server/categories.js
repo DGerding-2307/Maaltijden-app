@@ -18,7 +18,41 @@ export const ZU = 'Zuivel, boter & eieren';
 export const DV = 'Diepvries';
 export const OV = 'Overig';
 
-export const CATEGORIES = [AGF, VV, KV, BR, OB, KT, WK, CO, SN, NZ, FR, BW, ZU, DV, OV];
+/** De standaardafdelingen met hun emoji. */
+export const DEFAULT_CATEGORIES = [
+  [AGF, '🥦'], [VV, '🍗'], [KV, '🧀'], [BR, '🍞'], [OB, '🥣'], [KT, '☕'], [WK, '🍚'], [CO, '🥫'],
+  [SN, '🍪'], [NZ, '🥜'], [FR, '🧃'], [BW, '🍷'], [ZU, '🥛'], [DV, '🧊'], [OV, '🛒'],
+].map(([name, emoji]) => ({ name, emoji }));
+
+/**
+ * De afdelingen die nu gelden, in winkelvolgorde. Aanpasbaar bij Instellingen → Afdelingen.
+ * Altijd dezelfde array: useCategories() vervangt de inhoud, zodat elke import (ook de keuzelijsten
+ * voor Claude) vanzelf de actuele lijst ziet.
+ */
+export const CATEGORIES = [];
+let emojis = {};
+let renames = {};
+
+/** Zet de lijst uit de instellingen klaar: { list: [{ name, emoji }], renames: { oude naam: nieuwe naam } }. */
+export function useCategories(config = null) {
+  const list = config?.list?.length ? config.list : DEFAULT_CATEGORIES;
+  CATEGORIES.splice(0, CATEGORIES.length, ...list.map((c) => c.name));
+  emojis = Object.fromEntries(list.map((c) => [c.name, c.emoji]));
+  renames = config?.renames || {};
+}
+useCategories();
+
+export const categoryEmojis = () => ({ ...emojis });
+export const categoryRenames = () => ({ ...renames });
+
+/** Hoe een (standaard)afdeling nu heet: hernoemd, of samengevoegd met een andere na verwijderen. */
+export function currentCategory(name) {
+  if (!name || CATEGORIES.includes(name)) return name;
+  return CATEGORIES.includes(renames[name]) ? renames[name] : OV;
+}
+
+/** Zelf toegevoegd: de app kan deze afdeling niet uit een productnaam raden. */
+export const isOwnCategory = (name) => CATEGORIES.includes(name) && !DEFAULT_CATEGORIES.some((d) => currentCategory(d.name) === name);
 
 /** Afdelingen van vóór v4.21 → waar de inhoud nu kan staan. De eerste geldt als de naam niets zegt. */
 export const LEGACY_CATEGORIES = {

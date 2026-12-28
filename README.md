@@ -57,6 +57,12 @@ geeft hij een tip, maar boos wordt hij nooit. Geef hem zelf een naam: Bolletje, 
 - **Nederlands.** Nederlandse recepten, Nederlandse supermarktprijzen en voedingswaarden uit NEVO en Open Food Facts.
 - **Voor het hele huishouden.** Samen plannen en boodschappen doen, en ieder een eigen dagboek en maatje.
 
+## Nieuw in versie 4.22.0
+
+- 🗂️ **Afdelingen zelf indelen.** Onder **Instellingen → Afdelingen** zet je de afdelingen in de volgorde van jouw winkel (slepen of pijltjes), pas je naam en emoji aan, en voeg je eigen afdelingen toe of verwijder je ze. In een afdeling zoek je meteen de ingrediënten op die erin horen. Met **Jumbo-volgorde** ga je terug naar de standaardvolgorde.
+- ➕ **Extra boodschap die een ingrediënt is.** Voeg onder de lijst een ingrediënt toe (met aantal) en het telt gewoon mee: in de goede afdeling, met prijs, en na afvinken in je voorraad. Andere dingen, zoals wc-papier, typ je zoals altijd.
+- 🖨️ **Kaler boodschappenlijstje op papier.** De afdruk toont alleen nog naam, hoeveelheid en prijs van wat je nog moet halen, zonder foto's en houdbaarheid.
+
 ## Nieuw in versie 4.21.0
 
 - 🛒 **Boodschappenlijst in winkelvolgorde.** De afdelingen stonden op alfabet; nu staan ze in de volgorde waarin je door een doorsnee Jumbo loopt: groente en fruit, vlees, kaas en vleeswaren, brood, ontbijt en beleg, koffie en thee, pasta en kruiden, conserven en sauzen, koek en chips, noten, dranken, en als laatste zuivel en diepvries. Jumbo heeft geen vaste landelijke plattegrond, dus in jouw winkel kan de volgorde iets anders zijn.

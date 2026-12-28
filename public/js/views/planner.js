@@ -3,7 +3,7 @@ import { meatDialog, extrasDialog, meatOptions, defaultPortion } from '../meat.j
 import { say } from '../say.js';
 import { markCooked, undoCooked } from '../stock-cook.js';
 import {
-  $, $$, esc, euro, num, addDays, mondayOf, todayISO, fmtDate, weekNumber, DAY_NAMES, toast, modal, confirmDialog, debounce, minutes, meatOffered, PLAN_LINK_KEY,
+  CAT_ROLE, $, $$, esc, euro, num, addDays, mondayOf, todayISO, fmtDate, weekNumber, DAY_NAMES, toast, modal, confirmDialog, debounce, minutes, meatOffered, PLAN_LINK_KEY,
   savedPerson, rememberPerson, servingsForMeal,
 } from '../util.js';
 
@@ -461,7 +461,7 @@ export async function render(root, params) {
       ${meatOffered(meal) ? `<label class="meat-pick">🥩 Vlees of vis erbij <span class="muted small">(optioneel)</span>
         <select class="input" data-meat-pick><option value="">– niets extra –</option>
           ${sides.length ? `<optgroup label="Gerechten">${sides.map((x) => `<option value="r${x.id}">${esc(x.title)}</option>`).join('')}</optgroup>` : ''}
-          <optgroup label="Vlees, vis & vega">${meats.map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</optgroup>
+          <optgroup label="${esc(CAT_ROLE.meat)}">${meats.map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</optgroup>
         </select></label>` : ''}
       <div class="pick-list"></div>
       <hr>

@@ -5,7 +5,7 @@ import { PHOTOS } from './photos.js';
 import { BAKEOFF, BAKEOFF_SOURCE } from './seed-bakeoff.js';
 import { INGREDIENT_PHOTOS } from './ingredient-photos.js';
 
-import { CATEGORIES, AGF, VV, KV, BR, OB, WK, CO, NZ, FR, BW, ZU, DV } from './categories.js';
+import { CATEGORIES, AGF, VV, KV, BR, OB, WK, CO, NZ, FR, BW, ZU, DV, currentCategory } from './categories.js';
 
 export { CATEGORIES };
 
@@ -1453,7 +1453,7 @@ export function syncBuiltins(db, { fresh = false, restore = false } = {}) {
     for (const row of I) {
       const name = row[0].toLowerCase();
       if (existingIng.has(name) || offeredIng.has(name)) continue;
-      insIng.run(...row);
+      insIng.run(row[0], currentCategory(row[1]), ...row.slice(2));
       addedIng++;
     }
     // Ingrediënten zonder foto krijgen één keer de standaardfoto (een eigen foto blijft staan)

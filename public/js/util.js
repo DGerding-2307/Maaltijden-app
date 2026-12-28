@@ -297,13 +297,14 @@ export function clearPlanLink() {
   try { sessionStorage.removeItem(PLAN_LINK_KEY); } catch { /* geen opslag */ }
 }
 
-/** Emoji per afdeling, in winkelvolgorde (zelfde lijst als server/categories.js). */
-export const CAT_EMOJI = {
-  'Aardappelen, groente & fruit': '🥦', 'Vlees, vis & vega': '🍗', 'Kaas, vleeswaren & tapas': '🧀', 'Brood & gebak': '🍞',
-  'Ontbijt, beleg & bakproducten': '🥣', 'Koffie & thee': '☕', 'Pasta, rijst, kruiden & wereldkeuken': '🍚',
-  'Conserven, soepen, sauzen & olie': '🥫', 'Koek, snoep & chips': '🍪', 'Noten & zaden': '🥜', 'Frisdrank & sappen': '🧃',
-  'Bier & wijn': '🍷', 'Zuivel, boter & eieren': '🥛', Diepvries: '🧊', Overig: '🛒',
-};
+/** Emoji per afdeling, in winkelvolgorde, en welke afdeling groente of vlees is. Gevuld door meta() in api.js. */
+export const CAT_EMOJI = {};
+export const CAT_ROLE = { veg: null, meat: null };
+export function applyCategories(m) {
+  for (const k of Object.keys(CAT_EMOJI)) delete CAT_EMOJI[k];
+  for (const c of m.categories || []) CAT_EMOJI[c] = esc(m.category_emoji?.[c] || '🛒'); // zelf ingevuld, komt in HTML terecht
+  Object.assign(CAT_ROLE, m.category_roles);
+}
 
 /** Onthoudt (per apparaat) een set namen, bv. welke categorieën uitgeklapt staan. */
 export function rememberedSet(key) {

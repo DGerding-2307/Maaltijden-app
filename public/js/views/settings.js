@@ -1,5 +1,6 @@
 import { api, meta } from '../api.js';
 import { $, esc, toast, confirmDialog, savedPerson } from '../util.js';
+import { drawCategories } from '../categories-card.js';
 import { updateStatus, startUpdate, shortVersion } from '../update.js';
 
 // Voorbeeld van de Home Assistant-kaart (dezelfde Markdown die de kaart laat zien, eenvoudig weergegeven)
@@ -164,6 +165,8 @@ export async function render(root) {
       <div class="row end"><button class="btn btn-primary">Opslaan</button></div>
     </form>
 
+    <section class="card" id="afdelingen" data-dep-card></section>
+
     <section class="card" id="personen">
       <h2>Calorieën en doelen</h2>
       <p class="muted">Iedereen in huis kan een eigen dagboek en gewichtslog bijhouden. Het dagdoel wordt berekend met de formule van Mifflin-St Jeor
@@ -321,6 +324,8 @@ export async function render(root) {
   </div>`;
   const form = $('[data-form]', root);
   drawMcp($('[data-mcp-card]', root), people).catch(() => { $('[data-mcp-card]', root).hidden = true; });
+
+  drawCategories($('[data-dep-card]', root)).catch((err) => toast(err.message, 'error'));
 
   // Versie en updates
   const updCard = $('[data-update-card]', root);

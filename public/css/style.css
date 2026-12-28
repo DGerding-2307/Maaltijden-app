@@ -1406,4 +1406,30 @@ html:has(.modal-backdrop) { overflow: hidden; }
   .ingredients .data-table tr.cat-row { background: var(--surface-2); box-shadow: none; padding: 0; margin: .7rem 0 .5rem; }
   .ingredients .data-table tr.cat-row td { display: block; flex: 1; border-radius: 14px; }
 }
-@media print { .shop-cat > summary::after, .shop-cat-count { display: none; } }
+/* Afgedrukt boodschappenlijstje: alleen naam, hoeveelheid en prijs */
+.print-list { display: none; }
+@media print {
+  .shopping > :not(.print-list) { display: none !important; }
+  .print-list { display: block; color: #000; }
+  .print-list h1 { font-size: 1.2rem; margin: 0 0 .4rem; color: #000; }
+  .print-list table { width: 100%; border-collapse: collapse; font-size: 11pt; }
+  .print-list td { padding: .22rem .4rem .22rem 0; border-bottom: 1px solid #ccc; vertical-align: top; }
+  .print-list td:last-child { text-align: right; white-space: nowrap; padding-right: 0; }
+  .print-list tr { break-inside: avoid; }
+}
+
+.shop-tile [data-drop-extra] { position: absolute; right: .75rem; top: 3.1rem; min-width: 0; min-height: 0; width: 2.2rem; height: 2.2rem; padding: 0; border-radius: 50%; background: #fff; color: #b3261e; }
+.extra-count { width: 4.2rem; flex: none; }
+
+/* Instellingen: afdelingen in winkelvolgorde */
+.dep-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .4rem; }
+.dep-row { display: flex; align-items: center; gap: .3rem; padding: .2rem .4rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.dep-row.dragging { background: var(--primary-soft); border-color: var(--primary); }
+.dep-grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; padding: .7rem .4rem; color: var(--muted); font-size: 1.2rem; }
+.dep-name { flex: 1; min-width: 0; min-height: 2.75rem; display: flex; align-items: center; gap: .6rem; text-align: left; background: none; border: 0; color: inherit; font: inherit; line-height: 1.2; cursor: pointer; }
+.dep-row .icon-btn { flex: none; background: none; border: 0; color: inherit; cursor: pointer; }
+.dep-row .icon-btn:disabled { opacity: .25; cursor: default; }
+.dep-fields { display: grid; grid-template-columns: 5rem 1fr; gap: .6rem; }
+.dep-found { display: grid; gap: .3rem; margin: .5rem 0 1rem; max-height: 40vh; overflow: auto; }
+.dep-hit { display: flex; justify-content: space-between; align-items: center; gap: .6rem; min-height: 2.75rem; padding: .3rem .7rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; text-align: left; }
+button.dep-hit { cursor: pointer; }

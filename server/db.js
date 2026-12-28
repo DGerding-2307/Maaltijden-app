@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { syncBuiltins, OFF_CATEGORY_BY_NAME } from './seed.js';
 import { fixIngredientLinksV49, migrateToRunningList } from './repo.js';
+import { useCategories } from './categories.js';
 import { moveNutsToOwnCategory, moveToJumboCategories } from './ingredient-check.js';
 
 const SCHEMA = `
@@ -259,6 +260,7 @@ export function openDatabase(file = process.env.DB_FILE || path.resolve('data/ma
   if (appVersion && file !== ':memory:') backupBeforeUpgrade(file, appVersion);
   db.exec(SCHEMA);
   migrate(db);
+  useCategories(getSetting('categories'));
   // v4.14: noten, pitten en zaden naar hun eigen afdeling
   const nuts = moveNutsToOwnCategory();
   if (nuts) console.log(`${nuts} ingrediënten verplaatst naar Noten & zaden`);
@@ -345,6 +347,10 @@ const MIGRATIONS = [
   ['shopping_extras', 'checked_at', 'TEXT'],
   // v4.20: vanzelf afgeboekt door 'gegeten' (1) of zelf op 'gekookt' gedrukt (0)
   ['stock_cooks', 'auto', 'INTEGER NOT NULL DEFAULT 0'],
+  // v4.22: een eigen boodschap die een ingrediënt is (aantal verpakkingen); telt mee als gewoon artikel op de lijst
+  ['shopping_extras', 'ingredient_id', 'INTEGER REFERENCES ingredients(id) ON DELETE SET NULL'],
+  ['shopping_extras', 'count', 'INTEGER NOT NULL DEFAULT 1'],
+  ['shopping_extras', 'have', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
 function migrate(db) {

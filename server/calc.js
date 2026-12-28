@@ -346,6 +346,7 @@ export function buildShoppingList(entries, { packagesFor = () => [], choices = n
         items.set(key, item);
       }
       if (item.unit !== normalizeUnit(row.unit)) item.unit = 'g'; // gemengde eenheden → toon in gram
+      if (entry.extra) item.pantry = false; // zelf op de lijst gezet: ook tonen als het een voorraadkast-artikel is
       item.grams += grams;
       item.quantity += amount.quantity || 0;
       item.recipes.add(entry.recipe.title);

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { openDatabase, getSetting, setSetting, lastBuiltinSync, getDb } from './db.js';
 import * as repo from './repo.js';
 import * as ai from './claude.js';
-import { CATEGORIES, mondayOf, addDays, missingBuiltinRecipes, restoreBuiltinRecipes } from './seed.js';
+import { mondayOf, addDays, missingBuiltinRecipes, restoreBuiltinRecipes } from './seed.js';
 import { searchOff, productByBarcode, ingredientNutritionFields } from './openfoodfacts.js';
 import { enqueue, queueStatus, clearQueue } from './offqueue.js';
 import { priceForIngredient, ingredientPriceFields } from './openprices.js';
@@ -230,7 +230,7 @@ export function createApp() {
 
   // ---- Meta ----
   api.get('/meta', wrap(() => ({
-    categories: CATEGORIES,
+    ...repo.categoryMeta(),
     units: UNITS,
     tags: repo.listTags(),
     meals: getSetting('meals', ['ontbijt', 'lunch', 'diner']),
@@ -251,6 +251,10 @@ export function createApp() {
     for (const key of allowed) if (key in req.body) setSetting(key, req.body[key]);
     return { ok: true, claude: ai.claudeStatus() };
   }));
+
+  // ---- Afdelingen ----
+  api.get('/categories', wrap(() => repo.listCategories()));
+  api.put('/categories', wrap((req) => repo.saveCategories(req.body?.categories, req.body?.moves)));
 
   // ---- Recepten ----
   api.get('/recipes', wrap((req) => repo.listRecipes({
@@ -619,7 +623,7 @@ export function createApp() {
   api.put('/shopping/lopend/package', wrap((req) => repo.setRunningPackage(String(req.body.key), req.body.choice) || { ok: true }));
   api.put('/shopping/lopend/dag', wrap((req) => ({ weekday: repo.setShoppingWeekday(req.body.weekday) })));
   api.post('/shopping/lopend/klaar', wrap(() => repo.finishRunningShopping()));
-  api.post('/shopping/lopend/extras', wrap((req) => repo.addShoppingExtra(repo.RUNNING, String(req.body.name || '').trim()) || { ok: true }));
+  api.post('/shopping/lopend/extras', wrap((req) => repo.addRunningExtra(req.body)));
 
   // ---- Back-up ----
   api.get('/backup', (req, res) => {

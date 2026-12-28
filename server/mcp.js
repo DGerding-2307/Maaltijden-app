@@ -633,15 +633,15 @@ const TOOLS = {
     },
   },
   boodschap_toevoegen: {
-    description: 'Zet een eigen artikel op de boodschappenlijst (bv. ‘wc-papier’ of ‘melk’).',
-    input: { naam: str('Wat er op de lijst moet') },
+    description: 'Zet een eigen artikel op de boodschappenlijst (bv. ‘wc-papier’ of ‘melk’). Is het een ingrediënt uit de app, dan komt het in de goede afdeling met prijs en gaat het bij afvinken naar de voorraad.',
+    input: { naam: str('Wat er op de lijst moet'), aantal: int('Aantal verpakkingen, standaard 1', { minimum: 1, maximum: 99 }) },
     required: ['naam'],
     changes: true,
-    run: ({ naam }) => {
+    run: ({ naam, aantal = 1 }) => {
       const name = String(naam || '').trim();
       if (!name) throw fail('Wat moet er op de lijst?');
-      repo.addShoppingExtra(repo.RUNNING, name);
-      return { toegevoegd: true, naam: name };
+      const r = repo.addRunningExtra({ name, count: aantal });
+      return { toegevoegd: true, naam: r.name, ingredient: !!r.ingredient_id, afdeling: r.category || undefined };
     },
   },
   boodschap_afvinken: {
