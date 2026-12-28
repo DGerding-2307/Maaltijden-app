@@ -5,19 +5,9 @@ import { PHOTOS } from './photos.js';
 import { BAKEOFF, BAKEOFF_SOURCE } from './seed-bakeoff.js';
 import { INGREDIENT_PHOTOS } from './ingredient-photos.js';
 
-const AGF = 'Aardappelen, groente & fruit';
-const VV = 'Vlees, vis & vega';
-const ZU = 'Zuivel, eieren & kaas';
-const BR = 'Brood, ontbijt & beleg';
-const WK = 'Pasta, rijst & wereldkeuken';
-const CO = 'Conserven, soepen & sauzen';
-const KR = 'Kruiden, specerijen & bakken';
-const OL = 'Olie, azijn & smaakmakers';
-const DV = 'Diepvries';
-const NZ = 'Noten & zaden';
-const DR = 'Dranken & overig';
+import { CATEGORIES, AGF, VV, KV, BR, OB, WK, CO, NZ, FR, BW, ZU, DV } from './categories.js';
 
-export const CATEGORIES = [AGF, VV, ZU, BR, WK, CO, KR, OL, DV, NZ, DR, 'Overig'];
+export { CATEGORIES };
 
 // Open Food Facts-categorieën (officiële taxonomie) per ingrediënt, voor prijzen uit Open Prices.
 // Meerdere categorieën: van specifiek naar algemeen.
@@ -182,17 +172,17 @@ const I = [
   ['griekse yoghurt', ZU, 120, 4.5, 4.0, 4.0, 10, 7, 0, 0.1, null, 500, 229, 0, 'turkse yoghurt', 1, '500 g'],
   ['volle yoghurt', ZU, 63, 3.6, 4.3, 4.3, 3.4, 2.2, 0, 0.1, null, 1000, 129, 0, 'yoghurt', 1, '1 liter'],
   ['magere kwark', ZU, 60, 9, 3.7, 3.7, 0.1, 0, 0, 0.1, null, 500, 149, 0, 'kwark', 1, '500 g'],
-  ['geraspte kaas', ZU, 360, 24, 0, 0, 29, 19, 0, 1.8, null, 175, 249, 0, 'geraspte jonge kaas,geraspte belegen kaas,kaas geraspt', 1, '175 g'],
-  ['goudse kaas plakken', ZU, 370, 25, 0, 0, 30, 19, 0, 1.9, 20, 200, 299, 0, 'kaas,plakjes kaas,belegen kaas,jonge kaas', 1, '200 g'],
-  ['parmezaanse kaas', ZU, 400, 33, 0, 0, 29, 19, 0, 1.6, null, 100, 299, 0, 'parmezaan,parmigiano', 1, '100 g'],
-  ['mozzarella', ZU, 250, 18, 1, 1, 19, 13, 0, 0.5, 125, 125, 99, 0, 'buffelmozzarella', 1, '125 g'],
-  ['feta', ZU, 265, 14, 1.5, 1.5, 22, 15, 0, 2.7, null, 200, 249, 0, 'fetakaas', 1, '200 g'],
+  ['geraspte kaas', KV, 360, 24, 0, 0, 29, 19, 0, 1.8, null, 175, 249, 0, 'geraspte jonge kaas,geraspte belegen kaas,kaas geraspt', 1, '175 g'],
+  ['goudse kaas plakken', KV, 370, 25, 0, 0, 30, 19, 0, 1.9, 20, 200, 299, 0, 'kaas,plakjes kaas,belegen kaas,jonge kaas', 1, '200 g'],
+  ['parmezaanse kaas', KV, 400, 33, 0, 0, 29, 19, 0, 1.6, null, 100, 299, 0, 'parmezaan,parmigiano', 1, '100 g'],
+  ['mozzarella', KV, 250, 18, 1, 1, 19, 13, 0, 0.5, 125, 125, 99, 0, 'buffelmozzarella', 1, '125 g'],
+  ['feta', KV, 265, 14, 1.5, 1.5, 22, 15, 0, 2.7, null, 200, 249, 0, 'fetakaas', 1, '200 g'],
 
   ['volkorenbrood', BR, 230, 10, 39, 3, 2.9, 0.5, 6.5, 1.0, 35, 800, 229, 0, 'brood,boterham,boterhammen,sneetje brood,sneetjes brood', 1, '800 g'],
-  ['tortillawraps', BR, 300, 8.5, 50, 3, 7, 3, 2.6, 1.2, 62, 370, 179, 0, 'wraps,tortilla,tortilla\'s', 1, '6 stuks'],
-  ['havermout', BR, 370, 13, 59, 1, 7, 1.3, 10, 0, null, 500, 129, 0, 'havervlokken', 1, '500 g'],
-  ['pindakaas', BR, 620, 25, 13, 6, 50, 9, 6, 0.9, null, 350, 229, 1, '', 1, '350 g'],
-  ['schenkstroop', BR, 300, 0.5, 75, 70, 0, 0, 0, 0.1, null, 450, 199, 1, 'stroop,pannenkoekenstroop', 1.35, '450 g'],
+  ['tortillawraps', WK, 300, 8.5, 50, 3, 7, 3, 2.6, 1.2, 62, 370, 179, 0, 'wraps,tortilla,tortilla\'s', 1, '6 stuks'],
+  ['havermout', OB, 370, 13, 59, 1, 7, 1.3, 10, 0, null, 500, 129, 0, 'havervlokken', 1, '500 g'],
+  ['pindakaas', OB, 620, 25, 13, 6, 50, 9, 6, 0.9, null, 350, 229, 1, '', 1, '350 g'],
+  ['schenkstroop', OB, 300, 0.5, 75, 70, 0, 0, 0, 0.1, null, 450, 199, 1, 'stroop,pannenkoekenstroop', 1.35, '450 g'],
 
   ['spaghetti', WK, 355, 12.5, 71, 3, 1.5, 0.3, 3, 0, null, 500, 109, 0, 'pasta', 1, '500 g'],
   ['macaroni', WK, 355, 12.5, 71, 3, 1.5, 0.3, 3, 0, null, 500, 109, 0, 'elleboogjes', 1, '500 g'],
@@ -219,22 +209,22 @@ const I = [
   ['mayonaise', CO, 700, 1, 2, 2, 77, 6, 0, 1.2, null, 450, 199, 1, 'mayo', 1, '450 ml'],
   ['mosterd', CO, 150, 7, 6, 3, 10, 0.6, 3, 5.0, null, 370, 129, 1, 'grove mosterd,zaanse mosterd', 1, '370 g'],
 
-  ['bloem', KR, 350, 10, 72, 1, 1.2, 0.2, 3, 0, null, 1000, 99, 1, 'tarwebloem,meel,patentbloem', 0.55, '1 kg'],
-  ['paneermeel', KR, 380, 12, 74, 4, 2.8, 0.5, 4, 1.1, null, 400, 99, 1, '', 0.5, '400 g'],
-  ['suiker', KR, 400, 0, 100, 100, 0, 0, 0, 0, null, 1000, 129, 1, 'kristalsuiker,basterdsuiker', 0.85, '1 kg'],
-  ['zout', KR, 0, 0, 0, 0, 0, 0, 0, 100, null, 500, 59, 1, 'zeezout,keukenzout', 1.2, '500 g'],
-  ['zwarte peper', KR, 250, 10, 38, 0.6, 3.3, 1.4, 25, 0, null, 40, 129, 1, 'peper,gemalen peper,versgemalen peper', 0.5, '40 g'],
-  ['nootmuskaat', KR, 525, 6, 28, 3, 36, 26, 21, 0, null, 30, 159, 1, 'nootmuskaat gemalen', 0.5, '30 g'],
-  ['paprikapoeder', KR, 290, 14, 20, 10, 13, 2, 35, 0.2, null, 40, 119, 1, 'paprikapoeder gerookt,edelzoet', 0.5, '40 g'],
-  ['kerriepoeder', KR, 325, 14, 25, 3, 14, 2, 53, 0.1, null, 40, 119, 1, 'kerrie,currypoeder', 0.5, '40 g'],
-  ['italiaanse kruiden', KR, 265, 9, 27, 4, 4, 1.5, 42, 0, null, 15, 99, 1, 'oregano,gedroogde oregano,tijm,provençaalse kruiden', 0.3, '15 g'],
-  ['laurierblad', KR, 313, 7.6, 48, 0, 8, 2.3, 26, 0, 0.2, 5, 109, 1, 'laurierblaadjes,laurier', 1, '5 g'],
-  ['kruidnagel', KR, 274, 6, 31, 2, 13, 4, 34, 0.6, 0.1, 20, 129, 1, 'kruidnagels,kruidnagelen', 1, '20 g'],
+  ['bloem', OB, 350, 10, 72, 1, 1.2, 0.2, 3, 0, null, 1000, 99, 1, 'tarwebloem,meel,patentbloem', 0.55, '1 kg'],
+  ['paneermeel', OB, 380, 12, 74, 4, 2.8, 0.5, 4, 1.1, null, 400, 99, 1, '', 0.5, '400 g'],
+  ['suiker', OB, 400, 0, 100, 100, 0, 0, 0, 0, null, 1000, 129, 1, 'kristalsuiker,basterdsuiker', 0.85, '1 kg'],
+  ['zout', WK, 0, 0, 0, 0, 0, 0, 0, 100, null, 500, 59, 1, 'zeezout,keukenzout', 1.2, '500 g'],
+  ['zwarte peper', WK, 250, 10, 38, 0.6, 3.3, 1.4, 25, 0, null, 40, 129, 1, 'peper,gemalen peper,versgemalen peper', 0.5, '40 g'],
+  ['nootmuskaat', WK, 525, 6, 28, 3, 36, 26, 21, 0, null, 30, 159, 1, 'nootmuskaat gemalen', 0.5, '30 g'],
+  ['paprikapoeder', WK, 290, 14, 20, 10, 13, 2, 35, 0.2, null, 40, 119, 1, 'paprikapoeder gerookt,edelzoet', 0.5, '40 g'],
+  ['kerriepoeder', WK, 325, 14, 25, 3, 14, 2, 53, 0.1, null, 40, 119, 1, 'kerrie,currypoeder', 0.5, '40 g'],
+  ['italiaanse kruiden', WK, 265, 9, 27, 4, 4, 1.5, 42, 0, null, 15, 99, 1, 'oregano,gedroogde oregano,tijm,provençaalse kruiden', 0.3, '15 g'],
+  ['laurierblad', WK, 313, 7.6, 48, 0, 8, 2.3, 26, 0, 0.2, 5, 109, 1, 'laurierblaadjes,laurier', 1, '5 g'],
+  ['kruidnagel', WK, 274, 6, 31, 2, 13, 4, 34, 0.6, 0.1, 20, 129, 1, 'kruidnagels,kruidnagelen', 1, '20 g'],
 
-  ['olijfolie', OL, 900, 0, 0, 0, 100, 14, 0, 0, null, 460, 549, 1, 'olijfolie extra vierge', 0.92, '500 ml'],
-  ['zonnebloemolie', OL, 900, 0, 0, 0, 100, 11, 0, 0, null, 920, 299, 1, 'olie,bakolie,arachideolie,frituurolie', 0.92, '1 liter'],
-  ['azijn', OL, 20, 0, 0.6, 0, 0, 0, 0, 0, null, 1000, 79, 1, 'natuurazijn,witte wijnazijn', 1, '1 liter'],
-  ['water', OL, 0, 0, 0, 0, 0, 0, 0, 0, null, 1000, 0, 1, 'kraanwater', 1, 'kraan'],
+  ['olijfolie', CO, 900, 0, 0, 0, 100, 14, 0, 0, null, 460, 549, 1, 'olijfolie extra vierge', 0.92, '500 ml'],
+  ['zonnebloemolie', CO, 900, 0, 0, 0, 100, 11, 0, 0, null, 920, 299, 1, 'olie,bakolie,arachideolie,frituurolie', 0.92, '1 liter'],
+  ['azijn', CO, 20, 0, 0.6, 0, 0, 0, 0, 0, null, 1000, 79, 1, 'natuurazijn,witte wijnazijn', 1, '1 liter'],
+  ['water', FR, 0, 0, 0, 0, 0, 0, 0, 0, null, 1000, 0, 1, 'kraanwater', 1, 'kraan'],
 
   ['doperwten', DV, 70, 5.5, 9, 4, 0.5, 0.1, 5, 0, null, 450, 149, 0, 'erwtjes,diepvries doperwten', 1, '450 g'],
   ['friet', DV, 150, 2.6, 23, 0.5, 5, 0.6, 2.5, 0.1, null, 1000, 249, 0, 'patat,frites,ovenfriet', 1, '1 kg'],
@@ -253,11 +243,11 @@ const I = [
   ['arboriorijst', WK, 350, 7, 78, 0.5, 0.6, 0.2, 1.4, 0, null, 500, 229, 0, 'risottorijst,arborio', 1, '500 g'],
   ['couscous', WK, 360, 12.8, 72, 0.5, 1.9, 0.3, 5, 0, null, 500, 149, 0, '', 1, '500 g'],
   ['beenham', VV, 110, 19, 1, 1, 3.5, 1.2, 0, 2.0, 20, 150, 229, 0, 'ham,plakjes ham,achterham', 1, '150 g'],
-  ['kaneel', KR, 247, 4, 81, 2, 1.2, 0.3, 53, 0, null, 35, 129, 1, 'kaneelpoeder', 0.5, '35 g'],
+  ['kaneel', WK, 247, 4, 81, 2, 1.2, 0.3, 53, 0, null, 35, 129, 1, 'kaneelpoeder', 0.5, '35 g'],
   ['vermicelli', WK, 355, 12.5, 71, 3, 1.5, 0.3, 3, 0, null, 250, 89, 0, '', 1, '250 g'],
   ['zwarte olijven', CO, 145, 1, 3, 0, 15, 2, 3, 2.2, null, 150, 179, 0, 'olijven,kalamata olijven', 1, '150 g (uitgelekt)'],
-  ['komijn', KR, 375, 18, 44, 2, 22, 1.5, 11, 0.4, null, 35, 129, 1, 'komijnpoeder,komijnzaad,djinten,cumin', 0.5, '35 g'],
-  ['honing', BR, 304, 0.3, 82, 82, 0, 0, 0, 0, null, 350, 299, 1, '', 1.4, '350 g'],
+  ['komijn', WK, 375, 18, 44, 2, 22, 1.5, 11, 0.4, null, 35, 129, 1, 'komijnpoeder,komijnzaad,djinten,cumin', 0.5, '35 g'],
+  ['honing', OB, 304, 0.3, 82, 82, 0, 0, 0, 0, null, 350, 299, 1, '', 1.4, '350 g'],
   // v2.8: vlees en vis om bij een maaltijd te kiezen
   ['gehaktbal', VV, 230, 16, 6, 1, 16, 6.5, 0.5, 1.3, 100, 400, 449, 0, 'gehaktballen', 1, '4 stuks'],
   ['slavink', VV, 260, 14, 4, 1, 21, 8, 0, 1.6, 100, 400, 399, 0, 'slavinken', 1, '4 stuks'],
@@ -280,13 +270,13 @@ const I = [
   ['verse tijm', AGF, 101, 5.6, 10, 0, 1.7, 0.5, 14, 0, 1, 15, 99, 0, 'takje tijm,tijmtakje,tijmtakjes,takjes tijm', 1, '15 g'],
   ['varkensschouder', VV, 230, 17, 0, 0, 18, 6.5, 0, 0.15, null, 1000, 899, 0, 'varkensschouderlap,varkensschouderlappen,varkensnek,procureur,varkensvlees,varkensstoofvlees,pulled pork,schouderstuk varken', 1, '1 kg'],
   ['pancetta', VV, 300, 15, 0.5, 0.5, 27, 10, 0, 3.3, null, 125, 299, 0, 'pancettablokjes,pancetta blokjes,pancetta plakjes', 1, '125 g'],
-  ['rode wijn', DR, 70, 0.1, 0.3, 0.3, 0, 0, 0, 0, null, 750, 499, 1, 'droge rode wijn,wijn rood', 0.99, '75 cl'],
-  ['witte wijn', DR, 68, 0.1, 0.6, 0.6, 0, 0, 0, 0, null, 750, 499, 1, 'droge witte wijn,wijn wit', 0.99, '75 cl'],
-  ['appelciderazijn', OL, 21, 0, 0.9, 0.4, 0, 0, 0, 0, null, 500, 199, 1, 'appelazijn,ciderazijn,apple cider vinegar', 1.01, '500 ml'],
-  ['kurkuma', KR, 312, 9.7, 44, 3.2, 3.3, 1.8, 22.7, 0.1, null, 35, 129, 1, 'kurkumapoeder,geelwortel,koenjit,turmeric', 0.5, '35 g'],
-  ['gochugaru', KR, 282, 12, 25, 10, 14, 2.5, 35, 0.1, null, 100, 399, 1, 'koreaanse pepervlokken,koreaans chilipoeder,gochugaru pepervlokken,chilivlokken,pepervlokken', 0.4, '100 g'],
-  ['garam masala', KR, 379, 15, 45, 3, 15, 2, 23, 0.2, null, 35, 149, 1, 'garam masala kruiden', 0.5, '35 g'],
-  ['korianderzaad', KR, 298, 12.4, 13, 0, 17.8, 1, 41.9, 0.1, null, 30, 129, 1, 'gemalen koriander,korianderpoeder,ketoembar,koriander gemalen', 0.4, '30 g'],
+  ['rode wijn', BW, 70, 0.1, 0.3, 0.3, 0, 0, 0, 0, null, 750, 499, 1, 'droge rode wijn,wijn rood', 0.99, '75 cl'],
+  ['witte wijn', BW, 68, 0.1, 0.6, 0.6, 0, 0, 0, 0, null, 750, 499, 1, 'droge witte wijn,wijn wit', 0.99, '75 cl'],
+  ['appelciderazijn', CO, 21, 0, 0.9, 0.4, 0, 0, 0, 0, null, 500, 199, 1, 'appelazijn,ciderazijn,apple cider vinegar', 1.01, '500 ml'],
+  ['kurkuma', WK, 312, 9.7, 44, 3.2, 3.3, 1.8, 22.7, 0.1, null, 35, 129, 1, 'kurkumapoeder,geelwortel,koenjit,turmeric', 0.5, '35 g'],
+  ['gochugaru', WK, 282, 12, 25, 10, 14, 2.5, 35, 0.1, null, 100, 399, 1, 'koreaanse pepervlokken,koreaans chilipoeder,gochugaru pepervlokken,chilivlokken,pepervlokken', 0.4, '100 g'],
+  ['garam masala', WK, 379, 15, 45, 3, 15, 2, 23, 0.2, null, 35, 149, 1, 'garam masala kruiden', 0.5, '35 g'],
+  ['korianderzaad', WK, 298, 12.4, 13, 0, 17.8, 1, 41.9, 0.1, null, 30, 129, 1, 'gemalen koriander,korianderpoeder,ketoembar,koriander gemalen', 0.4, '30 g'],
 ];
 
 // Jumbo bake-off broodjes en snacks (zie seed-bakeoff.js): per stuk verkocht

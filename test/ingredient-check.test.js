@@ -16,26 +16,26 @@ before(async () => {
 test('afdeling raden uit de naam', () => {
   const g = check.guessCategory;
   assert.equal(g('kipfilet'), 'Vlees, vis & vega');
-  assert.equal(g('kipkruiden'), 'Kruiden, specerijen & bakken');
-  assert.equal(g('pindakaas'), 'Brood, ontbijt & beleg');
-  assert.equal(g('olijfolie'), 'Olie, azijn & smaakmakers');
+  assert.equal(g('kipkruiden'), 'Pasta, rijst, kruiden & wereldkeuken');
+  assert.equal(g('pindakaas'), 'Ontbijt, beleg & bakproducten');
+  assert.equal(g('olijfolie'), 'Conserven, soepen, sauzen & olie');
   assert.equal(g('champignons'), 'Aardappelen, groente & fruit');
-  assert.equal(g('jonge kaas'), 'Zuivel, eieren & kaas');
-  assert.equal(g('volkoren spaghetti'), 'Pasta, rijst & wereldkeuken');
-  assert.equal(g('paprikapoeder'), 'Kruiden, specerijen & bakken');
+  assert.equal(g('jonge kaas'), 'Kaas, vleeswaren & tapas');
+  assert.equal(g('volkoren spaghetti'), 'Pasta, rijst, kruiden & wereldkeuken');
+  assert.equal(g('paprikapoeder'), 'Pasta, rijst, kruiden & wereldkeuken');
   assert.equal(g('rode paprika'), 'Aardappelen, groente & fruit');
-  assert.equal(g('tomatenpuree'), 'Conserven, soepen & sauzen');
-  assert.equal(g('appelsap'), 'Dranken & overig');
-  assert.equal(g('kaneelbroodje'), 'Brood, ontbijt & beleg');
+  assert.equal(g('tomatenpuree'), 'Conserven, soepen, sauzen & olie');
+  assert.equal(g('appelsap'), 'Frisdrank & sappen');
+  assert.equal(g('kaneelbroodje'), 'Brood & gebak');
   assert.equal(g('xyz'), null);
 });
 
 test('Open Food Facts: de specifiekste categorie wint', async () => {
   const { categoryFromOff } = await import('../server/openfoodfacts.js');
   const base = ['en:plant-based-foods-and-beverages', 'en:plant-based-foods', 'en:cereals-and-potatoes'];
-  assert.equal(categoryFromOff([...base, 'en:cereals-and-their-products', 'en:pastas', 'en:spaghetti']), 'Pasta, rijst & wereldkeuken');
+  assert.equal(categoryFromOff([...base, 'en:cereals-and-their-products', 'en:pastas', 'en:spaghetti']), 'Pasta, rijst, kruiden & wereldkeuken');
   assert.equal(categoryFromOff([...base, 'en:potatoes']), 'Aardappelen, groente & fruit');
-  assert.equal(categoryFromOff([...base, 'en:cereal-grains', 'en:rices']), 'Pasta, rijst & wereldkeuken');
+  assert.equal(categoryFromOff([...base, 'en:cereal-grains', 'en:rices']), 'Pasta, rijst, kruiden & wereldkeuken');
   assert.equal(categoryFromOff(['en:frozen-foods', 'en:frozen-vegetables', 'en:peas']), 'Diepvries');
 });
 
@@ -47,13 +47,13 @@ test('nieuw ingrediënt zonder afdeling krijgt er één; een losse afdeling word
 });
 
 test('controle vindt verkeerde afdeling en dubbele ingrediënten', () => {
-  repo.saveIngredient({ name: 'karnemelk', category: 'Dranken & overig', kcal: 40 });
+  repo.saveIngredient({ name: 'karnemelk', category: 'Frisdrank & sappen', kcal: 40 });
   repo.saveIngredient({ name: 'courgette', category: 'Overig', kcal: 20 });
   repo.saveIngredient({ name: 'tomaat', category: 'Aardappelen, groente & fruit', kcal: 20 });
   repo.saveIngredient({ name: 'tomaten', category: 'Aardappelen, groente & fruit', kcal: 20 });
   const r = check.checkIngredients();
   const karne = r.categorie.find((c) => c.naam === 'karnemelk');
-  assert.equal(karne.voorstel, 'Zuivel, eieren & kaas');
+  assert.equal(karne.voorstel, 'Zuivel, boter & eieren');
   assert.ok(!r.categorie.some((c) => c.naam === 'tomaat'));
   const dup = r.dubbel.find((g) => g.ingredienten.some((i) => i.naam === 'tomaat'));
   assert.deepEqual(dup.ingredienten.map((i) => i.naam).sort(), ['tomaat', 'tomaten']);
@@ -78,10 +78,10 @@ test('samenvoegen verplaatst recepten, voorraad en verpakkingen en maakt een ali
 });
 
 test('gemalen en poeder horen bij de kruiden', () => {
-  assert.equal(check.guessCategory('gember gemalen'), 'Kruiden, specerijen & bakken');
-  assert.equal(check.guessCategory('paprika poeder mild'), 'Kruiden, specerijen & bakken');
+  assert.equal(check.guessCategory('gember gemalen'), 'Pasta, rijst, kruiden & wereldkeuken');
+  assert.equal(check.guessCategory('paprika poeder mild'), 'Pasta, rijst, kruiden & wereldkeuken');
   assert.equal(check.guessCategory('verse gember'), 'Aardappelen, groente & fruit');
-  assert.equal(check.guessCategory('gemalen koffie'), 'Dranken & overig');
+  assert.equal(check.guessCategory('gemalen koffie'), 'Koffie & thee');
 });
 
 test('verkeerde alias weghalen koppelt de receptregel aan het juiste ingrediënt', () => {
@@ -105,19 +105,20 @@ test('noten en zaden: eigen afdeling, en bestaande worden eenmalig verplaatst', 
   assert.ok(CATEGORIES.includes('Noten & zaden'));
   assert.equal(check.guessCategory('walnoten ongebrand'), 'Noten & zaden');
   assert.equal(check.guessCategory('pompoenpitten'), 'Noten & zaden');
-  assert.equal(check.guessCategory('korianderzaad'), 'Kruiden, specerijen & bakken');
-  assert.equal(check.guessCategory('pindakaas'), 'Brood, ontbijt & beleg');
+  assert.equal(check.guessCategory('korianderzaad'), 'Pasta, rijst, kruiden & wereldkeuken');
+  assert.equal(check.guessCategory('pindakaas'), 'Ontbijt, beleg & bakproducten');
   const { categoryFromOff } = await import('../server/openfoodfacts.js');
   assert.equal(categoryFromOff(['en:plant-based-foods', 'en:nuts', 'en:walnuts']), 'Noten & zaden');
 
   db.setSetting('category_nuts_v414', '');
   const noten = repo.saveIngredient({ name: 'hazelnoten', kcal: 650 });
   db.getDb().prepare("UPDATE ingredients SET category = 'Dranken & overig' WHERE id = ?").run(noten.id);
-  const sesam = repo.saveIngredient({ name: 'sesamzaad', category: 'Kruiden, specerijen & bakken', kcal: 570 });
+  const sesam = repo.saveIngredient({ name: 'sesamzaad', kcal: 570 });
+  db.getDb().prepare("UPDATE ingredients SET category = 'Kruiden, specerijen & bakken' WHERE id = ?").run(sesam.id);
   const kaas = repo.saveIngredient({ name: 'pindakaas', category: 'Brood, ontbijt & beleg', kcal: 600 });
   assert.ok(check.moveNutsToOwnCategory() >= 2);
   assert.equal(repo.getIngredient(noten.id).category, 'Noten & zaden');
   assert.equal(repo.getIngredient(sesam.id).category, 'Noten & zaden');
-  assert.equal(repo.getIngredient(kaas.id).category, 'Brood, ontbijt & beleg');
+  assert.equal(repo.getIngredient(kaas.id).category, 'Ontbijt, beleg & bakproducten');
   assert.equal(check.moveNutsToOwnCategory(), 0, 'maar één keer');
 });
